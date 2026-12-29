@@ -3,12 +3,18 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "workspaces": ["apps/web", "packages/shared"],
+  "workspaces": [
+    "apps/web",
+    "packages/shared"
+  ],
   "scripts": {
     "dev": "npm run dev --workspace @sold-out-manager/web",
     "build": "npm run build --workspace @sold-out-manager/web",
     "preview": "npm run preview --workspace @sold-out-manager/web",
-    "typecheck": "npm run typecheck --workspace @sold-out-manager/web"
+    "typecheck": "npm run typecheck --workspace @sold-out-manager/web",
+    "test": "npm run test --workspace @sold-out-manager/web"
   },
-  "engines": { "node": ">=20.19.0" }
+  "engines": {
+    "node": ">=20.19.0"
+  }
 }
