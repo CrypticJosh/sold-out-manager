@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity, AlertTriangle, ArrowDownToLine, ArrowRight, Boxes, CheckCircle2,
-  CircleHelp, FileSpreadsheet, Moon, PackageSearch, Search, Sun, Upload, Workflow, X
+  CircleHelp, Moon, PackageSearch, Search, Sun, Upload, Workflow, X
 } from "lucide-react";
 import { parseShopifyExport, type ImportDisposition, type ImportResult } from "./lib/productImport";
 import { clearImport, loadImport, saveImport } from "./lib/jobStore";
@@ -21,7 +21,7 @@ const filters: Array<{ value: Filter; label: string }> = [
 function formatQuantity(value: number | null): string {
   return value === null ? "Blank" : Number.isNaN(value) ? "Invalid" : value.toLocaleString();
 }
-function exportRows(result: ImportResult, rows: ImportResult["products"], filename: string) {
+function exportRows(rows: ImportResult["products"], filename: string) {
   const headers = ["Source Row", "SKU", "Vendor", "Disposition", "Reason", "Warehouse", "Shop", "Station", "Inventory Policy", "Tags"];
   const escape = (value: unknown) => '"' + String(value ?? "").replace(/"/g, '""') + '"';
   const lines = [headers.map(escape).join(","), ...rows.map(row => [
@@ -34,7 +34,6 @@ function exportRows(result: ImportResult, rows: ImportResult["products"], filena
   const anchor = document.createElement("a");
   anchor.href = url; anchor.download = filename; anchor.click();
   URL.revokeObjectURL(url);
-  void result;
 }
 function dispositionLabel(value: ImportDisposition): string {
   return ({
@@ -157,7 +156,7 @@ function App() {
             </div></article>
           </section>
           <section className="panel product-panel" id="products">
-            <div className="product-panel-heading"><div><div className="eyebrow">PRODUCT REGISTER</div><h2>Imported products</h2><p className="panel-copy">{filteredRows.length.toLocaleString()} matching rows. Supplier checks are not started from this screen.</p></div><button className="quiet-button" onClick={() => exportRows(result, filteredRows, "sold-out-manager-filtered-products.csv")}><ArrowDownToLine size={15} />Export view</button></div>
+            <div className="product-panel-heading"><div><div className="eyebrow">PRODUCT REGISTER</div><h2>Imported products</h2><p className="panel-copy">{filteredRows.length.toLocaleString()} matching rows. Supplier checks are not started from this screen.</p></div><button className="quiet-button" onClick={() => exportRows(filteredRows, "sold-out-manager-filtered-products.csv")}><ArrowDownToLine size={15} />Export view</button></div>
             <div className="product-controls"><div className="search-box"><Search size={15}/><input aria-label="Search SKU or vendor" placeholder="Search SKU, vendor or reason" value={query} onChange={event => { setQuery(event.target.value); setPage(0); }}/></div><select aria-label="Filter by manufacturer" value={vendor} onChange={event => { setVendor(event.target.value); setPage(0); }}><option value="ALL">All manufacturers</option>{result.manufacturers.map(item => <option key={item.vendor} value={item.vendor}>{item.vendor}</option>)}</select></div>
             <div className="filter-tabs">{filters.map(item => <button key={item.value} className={filter === item.value ? "filter-tab active" : "filter-tab"} onClick={() => { setFilter(item.value); setPage(0); }}>{item.label}{item.value !== "ALL" && <span>{result.counts[item.value as ImportDisposition]}</span>}</button>)}</div>
             <div className="table-wrap"><table className="product-table"><thead><tr><th>SKU</th><th>Manufacturer</th><th>Warehouse</th><th>Shop</th><th>Station</th><th>Classification</th></tr></thead><tbody>
