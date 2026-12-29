@@ -10,7 +10,7 @@ export type SupplierAvailability =
 export type ProductRecommendation =
   | "CONTINUE_SELLING"
   | "ARCHIVE"
-  | "DISABLE_ONLINE_STORE"
+  | "DISABLE_ONLINE_STORE"\n  | "MARK_UNAVAILABLE"
   | "MANUAL_REVIEW"
   | "EXCLUDED";
 
