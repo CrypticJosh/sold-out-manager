@@ -156,3 +156,58 @@ h2 { font:700 16px "Manrope",sans-serif; letter-spacing:-.3px; margin:7px 0 0; }
 .drop-zone span { color:var(--subtle); font-size:10px; }
 .drop-icon { width:38px; height:38px; display:grid; place-items:center; border-radius:9px; color:var(--accent); background:var(--accent-bg); }
 .inline-file-link { padding:0; border:0; color:var(--accent); background:transparent; font:inherit; font-weight:600; text-decoration:underline; cursor:pointer; }
+
+
+/* Readability pass: raise small interface text without changing the overall layout. */
+body { font-size:15px; }
+.brand strong { font-size:16px; }
+.brand span,.workspace-label,.eyebrow { font-size:11px; }
+.nav-item { font-size:14px; }
+.nav-count { font-size:12px; }
+.connection { font-size:13px; }
+.version { font-size:11px; }
+.breadcrumb { font-size:14px; }
+.environment { font-size:11px; }
+h1 { font-size:31px; }
+.subtitle { font-size:15px; }
+.primary-button,.upload-button { font-size:14px; }
+.soon { font-size:10px; }
+.stat-heading { font-size:13px; }
+.stat-value { font-size:28px; }
+.stat-placeholder { font-size:20px; }
+.stat-foot { font-size:12px; }
+h2 { font-size:18px; }
+.step-label { font-size:11px; }
+.panel-copy { font-size:13px; line-height:1.7; }
+.step-number { font-size:13px; }
+.step strong,.status-line strong { font-size:13px; }
+.step small,.status-line small { font-size:12px; }
+.step-state { font-size:10px; }
+.status-good,.status-pending { font-size:10px; }
+.status-note { font-size:12px; line-height:1.6; }
+.footer { font-size:12px; }
+.import-hint { font-size:12px; line-height:1.6; }
+.import-error { font-size:13px; }
+.import-result-heading h2 { font-size:19px; }
+.import-result-heading p { font-size:13px; }
+.validated { font-size:11px; }
+.breakdown-list>div,.vendor-list>div { font-size:13px; }
+.breakdown-list strong,.vendor-list strong { font-size:13px; }
+.quiet-button { font-size:12px; }
+.breakdown-list>div,.vendor-row { font-size:13px; }
+.breakdown-list strong,.vendor-row strong { font-size:13px; }
+.vendor-row { font-size:13px; }
+.product-panel-heading .panel-copy { font-size:13px; }
+.search-box input { font-size:13px; }
+.product-controls select { font-size:13px; }
+.filter-tab { font-size:12px; }
+.filter-tab span { font-size:11px; }
+.product-table th { font-size:11px; }
+.product-table td { font-size:12px; }
+.product-table td small { font-size:11px; }
+.disposition { font-size:11px; }
+.reason-cell { line-height:1.5; }
+.table-footer { font-size:12px; }
+.page-button { font-size:12px; }
+.drop-zone strong { font-size:14px; }
+.drop-zone span { font-size:12px; }
