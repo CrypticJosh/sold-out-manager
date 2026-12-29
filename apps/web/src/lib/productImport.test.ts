@@ -24,10 +24,10 @@ describe("Shopify export parser", () => {
     expect(() => parseShopifyExport("Vendor,Variant SKU\nKato,K-1", "bad.csv")).toThrow(/Missing required columns/);
   });
 
-  it("marks deny-policy rows with exactly zero warehouse stock as eligible", () => {
+  it("marks deny-policy rows with zero or negative warehouse stock as eligible", () => {
     const result = parseShopifyExport(csv([row("KAT-100")]), "sample.csv");
     expect(result.counts.ELIGIBLE).toBe(1);
-    expect(result.products[0].reason).toContain("exactly zero");
+    expect(result.products[0].reason).toContain("zero or negative");
   });
 
   it("excludes continue-selling rows", () => {
