@@ -57,7 +57,7 @@ Eligibility and exclusions:
 3. A product with the exact `bargain` tag is excluded (tag matching is case-insensitive to accommodate the export's capitalisation).
 4. Remaining rows require `Variant Inventory Policy = deny`.
 5. Warehouse inventory must be exactly zero to become eligible for supplier checking.
-6. Blank, invalid or negative warehouse values, missing SKUs, duplicate SKUs, missing vendors and malformed rows go to manual review.
+6. Blank, invalid or negative Warehouse values, invalid or negative Shop/Station values, missing SKUs, duplicate SKUs, missing vendors and malformed rows go to manual review. Blank Shop/Station values are preserved and are not treated as zero.
 7. Positive warehouse inventory is excluded from supplier checking.
 8. Shop and Station quantities are preserved independently. Blank values remain blank and are not treated as zero.
 
