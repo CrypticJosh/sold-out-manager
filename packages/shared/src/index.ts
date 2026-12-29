@@ -11,6 +11,7 @@ export type ProductRecommendation =
   | "CONTINUE_SELLING"
   | "ARCHIVE"
   | "DISABLE_ONLINE_STORE"
+  | "MARK_UNAVAILABLE"
   | "MANUAL_REVIEW"
   | "EXCLUDED";
 
