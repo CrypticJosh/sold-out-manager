@@ -16,10 +16,6 @@ export interface RecommendationDecision {
   requiresManualReview: boolean;
 }
 
-const NON_DECISIVE: SupplierAvailability[] = [
-  "AVAILABLE_TO_ORDER", "NOT_FOUND", "AMBIGUOUS", "CHECK_FAILED", "NOT_CHECKED"
-];
-
 /**
  * Converts supplier evidence into a recommendation. It deliberately refuses to
  * infer an outcome from failed searches, ambiguous results, or mismatched codes.
