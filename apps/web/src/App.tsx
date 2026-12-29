@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   Activity, ArrowRight, Boxes, CheckCircle2, CircleHelp, Clock3,
   FileSpreadsheet, Moon, PackageSearch, Play, Sun, Workflow, Upload,
-  AlertTriangle, XCircle
+  AlertTriangle
 } from "lucide-react";
 
 type Theme = "dark" | "light";
@@ -24,23 +24,6 @@ const navigation = [
   { label: "Jobs", icon: Workflow, active: false },
   { label: "Products", icon: Boxes, active: false }
 ];
-
-function parseCsvLine(line: string): string[] {
-  const cells: string[] = [];
-  let value = "";
-  let quoted = false;
-  for (let i = 0; i < line.length; i++) {
-    const char = line[i];
-    if (char === '"') {
-      if (quoted && line[i + 1] === '"') { value += '"'; i++; }
-      else quoted = !quoted;
-    } else if (char === "," && !quoted) {
-      cells.push(value); value = "";
-    } else value += char;
-  }
-  cells.push(value);
-  return cells;
-}
 
 function parseCsv(text: string): string[][] {
   const rows: string[][] = [];
