@@ -71,8 +71,10 @@ async function inspectExport(file: File): Promise<ImportSummary> {
     if (!sku || seenSkus.has(sku)) { manualReview++; continue; }
     seenSkus.add(sku);
     if (sku.toUpperCase().endsWith("-PO")) { preOwned++; continue; }
-    if (tags.includes("bargain")) { bargain++; continue; }
-    if (policy === "continue") { continueSelling++; continue; }
+    const isBargain = tags.includes("bargain");
+    if (isBargain) bargain++;
+    if (policy === "continue") continueSelling++;
+    if (isBargain || policy === "continue") continue;
     if (policy !== "deny") { invalidPolicy++; manualReview++; continue; }
     if (warehouse === null || !Number.isFinite(warehouse) || warehouse < 0) { manualReview++; continue; }
     if (warehouse > 0) { stocked++; continue; }
