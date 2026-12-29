@@ -79,7 +79,7 @@ export function parseShopifyExport(source: string, filename: string): ImportResu
   const rawRows = rows.slice(1).map((cells, index) => {
     const raw: Record<string, string> = {};
     headers.forEach((header, i) => { raw[header] = (cells[i] ?? "").trim(); });
-    return { rowNumber: index + 2, raw };
+    return { rowNumber: index + 2, raw, malformed: cells.length !== headers.length };
   });
 
   const skuRows = new Map<string, number[]>();
@@ -88,7 +88,7 @@ export function parseShopifyExport(source: string, filename: string): ImportResu
     if (sku) skuRows.set(sku, [...(skuRows.get(sku) ?? []), item.rowNumber]);
   }
 
-  const products: ImportedProduct[] = rawRows.map(({ rowNumber, raw }) => {
+  const products: ImportedProduct[] = rawRows.map(({ rowNumber, raw, malformed }) => {
     const sku = raw["Variant SKU"];
     const vendor = raw.Vendor || "Unspecified manufacturer";
     const tags = raw.Tags.split(",").map(tag => tag.trim()).filter(Boolean);
