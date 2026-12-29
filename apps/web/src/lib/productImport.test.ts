@@ -69,6 +69,14 @@ describe("Shopify export parser", () => {
     expect(result.counts.ELIGIBLE).toBe(1);
   });
 
+  it("sends negative or invalid Shop and Station quantities to manual review", () => {
+    const result = parseShopifyExport(csv([
+      row("KAT-112", "deny", "0", "", "Kato", "-1", "0"),
+      row("KAT-113", "deny", "0", "", "Kato", "0", "not-a-number")
+    ]), "sample.csv");
+    expect(result.counts.MANUAL_REVIEW).toBe(2);
+  });
+
   it("groups eligible products by vendor only", () => {
     const result = parseShopifyExport(csv([
       row("KAT-109", "deny", "0", "", "Kato"),
