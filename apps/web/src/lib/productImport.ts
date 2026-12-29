@@ -76,7 +76,6 @@ export function parseShopifyExport(source: string, filename: string): ImportResu
   if (duplicates.length) throw new Error("Duplicate column headings found: " + [...new Set(duplicates)].join(", "));
   const missing = REQUIRED_COLUMNS.filter(header => !headers.includes(header));
   if (missing.length) throw new Error("Missing required columns: " + missing.join(", "));
-  const column = (name: string) => headers.indexOf(name);
   const rawRows = rows.slice(1).map((cells, index) => {
     const raw: Record<string, string> = {};
     headers.forEach((header, i) => { raw[header] = (cells[i] ?? "").trim(); });
