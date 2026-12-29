@@ -112,13 +112,12 @@ export function parseShopifyExport(source: string, filename: string): ImportResu
     } else if (policy !== "deny") reason = policy ? "Unrecognised inventory policy: " + policy : "Inventory policy is blank.";
     else if (warehouse === null) reason = "Warehouse inventory is blank.";
     else if (Number.isNaN(warehouse)) reason = "Warehouse inventory is not a valid number.";
-    else if (warehouse < 0) reason = "Warehouse inventory is negative and requires investigation.";
     else if (shop !== null && (!Number.isFinite(shop) || shop < 0)) reason = "Shop inventory is negative or invalid and requires investigation.";
     else if (station !== null && (!Number.isFinite(station) || station < 0)) reason = "Station inventory is negative or invalid and requires investigation.";
     else if (warehouse > 0) {
       disposition = "STOCKED"; reason = "Warehouse has stock, so supplier checking is not required.";
     } else {
-      disposition = "ELIGIBLE"; reason = "Inventory policy is deny and warehouse quantity is exactly zero.";
+      disposition = "ELIGIBLE"; reason = "Inventory policy is deny and warehouse quantity is zero or negative.";
     }
 
     return { rowNumber, sku, vendor, tags, inventoryPolicy: policy, warehouse, shop, station, disposition, reason, raw };

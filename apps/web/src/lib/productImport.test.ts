@@ -24,10 +24,10 @@ describe("Shopify export parser", () => {
     expect(() => parseShopifyExport("Vendor,Variant SKU\nKato,K-1", "bad.csv")).toThrow(/Missing required columns/);
   });
 
-  it("marks deny-policy rows with exactly zero warehouse stock as eligible", () => {
+  it("marks deny-policy rows with zero or negative warehouse stock as eligible", () => {
     const result = parseShopifyExport(csv([row("KAT-100")]), "sample.csv");
     expect(result.counts.ELIGIBLE).toBe(1);
-    expect(result.products[0].reason).toContain("exactly zero");
+    expect(result.products[0].reason).toContain("zero or negative");
   });
 
   it("excludes continue-selling rows", () => {
@@ -47,13 +47,15 @@ describe("Shopify export parser", () => {
     expect(result.counts.PRE_OWNED).toBe(1);
   });
 
-  it("sends negative, blank and invalid warehouse quantities to manual review", () => {
+  it("treats negative warehouse quantities as out of stock but flags blank and invalid values", () => {
     const result = parseShopifyExport(csv([
       row("KAT-104", "deny", "-1"),
       row("KAT-105", "deny", ""),
       row("KAT-106", "deny", "unknown")
     ]), "sample.csv");
-    expect(result.counts.MANUAL_REVIEW).toBe(3);
+    expect(result.products[0].disposition).toBe("ELIGIBLE");
+    expect(result.products[0].reason).toContain("zero or negative");
+    expect(result.counts.MANUAL_REVIEW).toBe(2);
   });
 
   it("marks every occurrence of a duplicate SKU for manual review", () => {
