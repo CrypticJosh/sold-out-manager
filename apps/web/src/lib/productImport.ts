@@ -99,7 +99,9 @@ export function parseShopifyExport(source: string, filename: string): ImportResu
     let disposition: ImportDisposition = "MANUAL_REVIEW";
     let reason = "The row needs manual validation.";
 
-    if (!sku) reason = "SKU is missing.";
+    if (malformed) reason = "The row has a different number of columns from the header.";
+    else if (!sku) reason = "SKU is missing.";
+    else if (!raw.Vendor) reason = "Manufacturer (Vendor) is missing.";
     else if ((skuRows.get(sku)?.length ?? 0) > 1) reason = "Duplicate SKU appears on multiple export rows.";
     else if (sku.toUpperCase().endsWith("-PO")) {
       disposition = "PRE_OWNED"; reason = "Pre-owned SKU ending in -PO is excluded from this job.";
