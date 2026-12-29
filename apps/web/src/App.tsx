@@ -51,6 +51,7 @@ function App() {
   const [importError, setImportError] = useState("");
   const [storageError, setStorageError] = useState("");
   const [importing, setImporting] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
   const [filter, setFilter] = useState<Filter>("ELIGIBLE");
   const [query, setQuery] = useState("");
   const [vendor, setVendor] = useState("ALL");
@@ -133,7 +134,23 @@ function App() {
           <div className="panel-title-row"><div><div className="eyebrow">MILESTONE 2 · PRODUCT IMPORT</div><h2>Shopify product export</h2></div><span className="step-label">CSV</span></div>
           <p className="panel-copy">Choose the agreed Shopify export. The file is processed locally and saved in this browser so a refresh does not lose the current import.</p>
           <input ref={fileInput} className="file-input" type="file" accept=".csv,text/csv" onChange={event => handleFile(event.target.files?.[0])} />
-          <div className="import-actions"><button className="upload-button" onClick={() => fileInput.current?.click()} disabled={importing}><Upload size={16} />{importing ? "Reading export…" : result ? "Import another CSV" : "Choose Shopify CSV"}</button>{result && <button className="quiet-button" onClick={handleClear}><X size={14} />Clear saved import</button>}</div>
+          <div
+            className={"drop-zone" + (dragActive ? " drag-active" : "") + (importing ? " drop-disabled" : "")}
+            onDragEnter={event => { event.preventDefault(); if (!importing) setDragActive(true); }}
+            onDragOver={event => { event.preventDefault(); if (!importing) setDragActive(true); }}
+            onDragLeave={event => { event.preventDefault(); if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragActive(false); }}
+            onDrop={event => { event.preventDefault(); setDragActive(false); if (!importing) handleFile(event.dataTransfer.files?.[0]); }}
+            role="button"
+            tabIndex={0}
+            aria-label="Drop a Shopify CSV export here or choose a file"
+            onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); fileInput.current?.click(); } }}
+            onClick={() => { if (!importing) fileInput.current?.click(); }}
+          >
+            <div className="drop-icon"><Upload size={20} /></div>
+            <strong>{importing ? "Reading Shopify export…" : "Drag and drop your Shopify export here"}</strong>
+            <span>CSV file · or <button type="button" className="inline-file-link" onClick={event => { event.stopPropagation(); fileInput.current?.click(); }}>browse files</button></span>
+          </div>
+          <div className="import-actions">{result && <button className="quiet-button" onClick={handleClear}><X size={14} />Clear saved import</button>}</div>
           <div className="import-hint">Required fields: Vendor, Tags, Variant SKU, Variant Inventory Policy and the Shop, Station and Warehouse inventory columns. The export is treated as SOLD OUT as agreed.</div>
           {importError && <div className="import-error"><AlertTriangle size={16} />{importError}</div>}
           {storageError && <div className="import-error"><AlertTriangle size={16} />{storageError}</div>}
