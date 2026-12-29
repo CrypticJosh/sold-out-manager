@@ -156,3 +156,43 @@ h2 { font:700 16px "Manrope",sans-serif; letter-spacing:-.3px; margin:7px 0 0; }
 .drop-zone span { color:var(--subtle); font-size:10px; }
 .drop-icon { width:38px; height:38px; display:grid; place-items:center; border-radius:9px; color:var(--accent); background:var(--accent-bg); }
 .inline-file-link { padding:0; border:0; color:var(--accent); background:transparent; font:inherit; font-weight:600; text-decoration:underline; cursor:pointer; }
+
+
+/* Readability pass: increase compact UI text without changing the overall layout. */
+body { font-size: 15px; }
+.workspace-label,.eyebrow { font-size: 11px; }
+.brand strong { font-size: 15px; }
+.brand span,.version { font-size: 10px; }
+.nav-item { font-size: 14px; }
+.connection,.breadcrumb { font-size: 13px; }
+.environment { font-size: 10px; }
+h1 { font-size: 31px; }
+.subtitle { font-size: 14px; }
+.primary-button { font-size: 13px; }
+.stat-heading { font-size: 13px; }
+.stat-foot { font-size: 12px; }
+h2 { font-size: 18px; }
+.panel-copy { font-size: 13px; }
+.step strong,.status-line strong { font-size: 13px; }
+.step small,.status-line small { font-size: 12px; }
+.step-state,.status-good,.status-pending { font-size: 10px; }
+.status-note { font-size: 12px; }
+.footer { font-size: 12px; }
+.import-hint { font-size: 12px; }
+.import-error { font-size: 13px; }
+.import-result-heading p { font-size: 13px; }
+.validated { font-size: 11px; }
+.breakdown-list>div,.vendor-list>div,.vendor-row { font-size: 13px; }
+.breakdown-list strong,.vendor-list strong { font-size: 13px; }
+.quiet-button { font-size: 12px; }
+.search-box input,.product-controls select { font-size: 13px; }
+.filter-tab { font-size: 12px; }
+.filter-tab span { font-size: 11px; }
+.product-table th { font-size: 11px; }
+.product-table td { font-size: 12px; }
+.product-table td small { font-size: 11px; }
+.disposition { font-size: 11px; }
+.table-footer { font-size: 12px; }
+.page-button { font-size: 12px; }
+.drop-zone strong { font-size: 14px; }
+.drop-zone span { font-size: 12px; }
