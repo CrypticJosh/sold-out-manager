@@ -148,7 +148,7 @@ function App() {
           >
             <div className="drop-icon"><Upload size={20} /></div>
             <strong>{importing ? "Reading Shopify export…" : "Drag and drop your Shopify export here"}</strong>
-            <span>CSV file · or <button type="button" className="inline-file-link" onClick={event => { event.stopPropagation(); fileInput.current?.click(); }}>browse files</button></span>
+            <span>CSV file · or <span className="inline-file-link">browse files</span></span>
           </div>
           <div className="import-actions">{result && <button className="quiet-button" onClick={handleClear}><X size={14} />Clear saved import</button>}</div>
           <div className="import-hint">Required fields: Vendor, Tags, Variant SKU, Variant Inventory Policy and the Shop, Station and Warehouse inventory columns. The export is treated as SOLD OUT as agreed.</div>
@@ -159,7 +159,7 @@ function App() {
         {result ? <>
           <section className="import-result-heading"><div><div className="eyebrow">CURRENT IMPORT</div><h2>{result.filename}</h2><p>{result.totalRows.toLocaleString()} rows · Imported {new Date(result.importedAt).toLocaleString()}</p></div><span className="validated"><CheckCircle2 size={15} /> SAVED LOCALLY</span></section>
           <section className="stat-grid import-stats">
-            <article className="stat-card"><div className="stat-heading">Eligible for supplier checks</div><div className="stat-value">{result.counts.ELIGIBLE.toLocaleString()}</div><div className="stat-foot">Deny policy and warehouse quantity exactly zero</div></article>
+            <article className="stat-card"><div className="stat-heading">Eligible for supplier checks</div><div className="stat-value">{result.counts.ELIGIBLE.toLocaleString()}</div><div className="stat-foot">Deny policy and warehouse quantity at or below zero</div></article>
             <article className="stat-card"><div className="stat-heading">Excluded from checking</div><div className="stat-value">{(result.counts.CONTINUE_SELLING + result.counts.BARGAIN + result.counts.PRE_OWNED + result.counts.STOCKED).toLocaleString()}</div><div className="stat-foot">Continue, bargain, pre-owned or warehouse stocked</div></article>
             <article className="stat-card"><div className="stat-heading">Manual review</div><div className="stat-value">{result.counts.MANUAL_REVIEW.toLocaleString()}</div><div className="stat-foot">Unclear or conflicting product data</div></article>
           </section>
@@ -190,8 +190,8 @@ function App() {
           </div></article>
           <article className="panel status-panel"><div className="eyebrow">IMPORT RULES</div><h2>Current eligibility checks</h2>
             <div className="status-line"><span className="status-icon"><CheckCircle2 size={17}/></span><div><strong>Continue selling</strong><small>Rows with policy "continue" are excluded.</small></div></div>
-            <div className="status-line"><span className="status-icon"><CheckCircle2 size={17}/></span><div><strong>Warehouse quantity</strong><small>Only exactly zero proceeds to supplier checking.</small></div></div>
-            <div className="status-line"><span className="status-icon"><AlertTriangle size={17}/></span><div><strong>Unclear quantities</strong><small>Negative, blank or invalid values need review.</small></div></div>
+            <div className="status-line"><span className="status-icon"><CheckCircle2 size={17}/></span><div><strong>Warehouse quantity</strong><small>Zero or negative Warehouse stock proceeds to supplier checking.</small></div></div>
+            <div className="status-line"><span className="status-icon"><AlertTriangle size={17}/></span><div><strong>Unclear quantities</strong><small>Blank or invalid Warehouse values, and negative or invalid Shop/Station values, need review.</small></div></div>
             <div className="status-note">Bargain-tagged and -PO pre-owned products are excluded. No Shopify changes are made.</div>
           </article>
         </section>}
