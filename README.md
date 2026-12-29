@@ -7,7 +7,7 @@ An internal, review-first workspace for checking sold-out product availability a
 - `apps/web` — React + TypeScript web application.
 - `apps/extension` — Chromium Manifest V3 connector for visible supplier browser sessions.
 - `packages/shared` — shared product, job and supplier result types.
-- `packages/product-engine` — product eligibility and recommendation logic (next milestones).
+- `packages/product-engine` — reserved for expanded product rules and recommendations.
 - `packages/supplier-engine` — supplier integrations and stock-list readers (later milestone).
 - `packages/job-engine` — job processing and recovery (later milestone).
 - `packages/export-engine` — CSV and ZIP output (later milestone).
@@ -25,6 +25,8 @@ npm install
 npm run dev
 ```
 
+Open the local Vite URL printed in the terminal (normally `http://localhost:5173`).
+
 ## Build and type-check
 
 ```bash
@@ -32,9 +34,40 @@ npm run typecheck
 npm run build
 ```
 
+A GitHub Actions validation workflow runs the type-check and production build for pull requests and pushes to the feature branch.
+
+## Current product import
+
+The current importer accepts the agreed Shopify CSV export and requires these exact headings:
+
+- `Vendor`
+- `Tags`
+- `Variant SKU`
+- `Variant Inventory Policy`
+- `Inventory Available: Shop`
+- `Inventory Available: Station`
+- `Inventory Available: Warehouse`
+
+The export is treated as containing `custom.Availability = SOLD OUT` for this prototype, as agreed. That metafield is not re-checked or required in the file.
+
+Eligibility and exclusions:
+
+1. Rows with `Variant Inventory Policy = continue` are excluded.
+2. SKUs ending `-PO` are excluded as pre-owned.
+3. A product with the exact `bargain` tag is excluded (tag matching is case-insensitive to accommodate the export's capitalisation).
+4. Remaining rows require `Variant Inventory Policy = deny`.
+5. Warehouse inventory must be exactly zero to become eligible for supplier checking.
+6. Blank, invalid or negative warehouse values, missing SKUs, duplicate SKUs, missing vendors and malformed rows go to manual review.
+7. Positive warehouse inventory is excluded from supplier checking.
+8. Shop and Station quantities are preserved independently. Blank values remain blank and are not treated as zero.
+
+The product register supports filtering, searching and exporting the currently filtered rows. Imported data is saved in IndexedDB in the current browser profile, so it survives a refresh in that browser. It is not synchronised between browsers or computers. Clearing the saved import deletes the local copy.
+
+The app does not make Shopify changes and does not start supplier checks yet.
+
 ## Browser connector
 
-Load the unpacked `apps/extension` directory from the extensions page in Chrome or Opera GX while the web app is running locally. The initial extension only exposes a restricted connection handshake; it does not automate supplier sites yet.
+Load the unpacked `apps/extension` directory from the extensions page in Chrome or Opera GX while the web app is running locally. The initial extension only exposes a restricted connection handshake; it does not automate supplier sites yet. The extension does not store supplier credentials.
 
 ## Data and safety principles
 
@@ -43,6 +76,7 @@ Load the unpacked `apps/extension` directory from the extensions page in Chrome 
 - Exact supplier code matching is required for automatic confirmation.
 - The application prepares recommendations and exports; it does not make Shopify changes.
 - Supplier credentials are not stored by the application or extension.
+- Cloudflare, CAPTCHA and other access controls will not be bypassed; blocked checks must be surfaced for manual review.
 
 ## Deployment
 
