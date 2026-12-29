@@ -1,4 +1,4 @@
-import type { ProductRecommendation, SupplierAvailability, SupplierCheckResult } from "@sold-out-manager/shared";
+import type { ProductRecommendation, SupplierCheckResult } from "@sold-out-manager/shared";
 
 export type UnavailableAction = "ARCHIVE" | "MARK_UNAVAILABLE" | "MANUAL_REVIEW";
 
