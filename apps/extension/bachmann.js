@@ -63,13 +63,19 @@ function resolveSearch(sku) {
   return { status:matches.length===1?"EXACT_MATCH":matches.length>1?"AMBIGUOUS_MATCH":"NO_EXACT_MATCH",matches };
 }
 function readProduct(sku) {
-  const body = (document.body?.innerText ?? "").replace(/\r/g,"");
-  const skuMatch = body.match(/(?:^|\n)\s*SKU\s*:\s*([A-Z0-9][A-Z0-9._/-]*)/im);
-  const code = skuMatch?.[1]?.trim() ?? "";
-  const stockMatch = body.match(/Stock\s*Availability\s*:\s*([^\n]+)/i) ?? body.match(/(?:^|\n)\s*Stock\s*:\s*([^\n]+)/i);
-  const etaMatch = body.match(/(?:^|\n)\s*ETA\s*:\s*([^\n]+)/i);
-  const stock = stockMatch?.[1]?.trim() ?? "";
-  const eta = etaMatch?.[1]?.trim() ?? "";
+  const body = (document.body?.innerText ?? "").replace(/\\r/g,"");
+  const lines = body.split(/\\n/).map(line => line.trim()).filter(Boolean);
+  const readLabel = label => {
+    const escaped = label.replace(/[.*+?^${}()|[\\]\\\\]/g,"\\\\$&");
+    const pattern = new RegExp("^" + escaped + "\\s*:?\\s*", "i");
+    const index = lines.findIndex(line => pattern.test(line));
+    if (index < 0) return "";
+    const sameLine = lines[index].replace(pattern, "").trim();
+    return sameLine || lines[index + 1] || "";
+  };
+  const code = readLabel("SKU");
+  const stock = readLabel("Stock Availability") || readLabel("Stock");
+  const eta = readLabel("ETA");
   const exactCodeVerified = Boolean(code) && normaliseCode(code)===normaliseCode(sku);
   const status = exactCodeVerified && stock && eta ? "EXACT_PRODUCT_INSPECTED" : "PRODUCT_INSPECTION_AMBIGUOUS";
   return { status,expectedCode:sku,codeCandidates:code?[code]:[],exactCodeVerified,stockAvailability:stock,eta,productName:document.querySelector("h1")?.innerText?.trim() ?? document.title,url:location.href,note:status==="EXACT_PRODUCT_INSPECTED"?"Exact SKU, stock availability and ETA captured.":"Could not verify the exact SKU and both stock fields; manual review required." };
