@@ -4,15 +4,29 @@
 function normaliseCode(value) {
   return String(value ?? "").trim().toUpperCase();
 }
+// Gaugemaster labels Kato spare parts as "SPARE <code>", while Shopify
+// commonly carries the equivalent "800-<code>" SKU. This is an explicit,
+// manufacturer-specific equivalence, not fuzzy or title-based matching.
+function supplierCodeAliases(expected) {
+  const code = normaliseCode(expected);
+  const aliases = [code];
+  if (/^800-[A-Z0-9][A-Z0-9._/-]*$/.test(code)) {
+    aliases.push("SPARE " + code.slice(4));
+  }
+  return [...new Set(aliases)];
+}
 function exactCodeInText(value, expected) {
   const text = String(value ?? "").toUpperCase();
-  const code = normaliseCode(expected);
-  if (!code) return false;
-  const index = text.indexOf(code);
-  if (index < 0) return false;
-  const before = index === 0 ? "" : text[index - 1];
-  const after = text[index + code.length] ?? "";
-  return (!before || !/[A-Z0-9]/.test(before)) && (!after || !/[A-Z0-9]/.test(after));
+  return supplierCodeAliases(expected).some(code => {
+    const index = text.indexOf(code);
+    if (index < 0) return false;
+    const before = index === 0 ? "" : text[index - 1];
+    const after = text[index + code.length] ?? "";
+    return (!before || !/[A-Z0-9]/.test(before)) && (!after || !/[A-Z0-9]/.test(after));
+  });
+}
+function exactCodeCandidateMatches(candidate, expected) {
+  return supplierCodeAliases(expected).includes(normaliseCode(candidate));
 }
 function collectStructuredProducts() {
   const products = [];
@@ -44,7 +58,7 @@ function inspectProductPage(expectedCode) {
   if (labelled?.[1]) candidates.push(labelled[1]);
   const codeCandidates = [...new Set(candidates.map(value => value.trim()).filter(Boolean))].slice(0, 12);
   const expected = normaliseCode(expectedCode);
-  const exactCodeVerified = codeCandidates.some(value => normaliseCode(value) === expected);
+  const exactCodeVerified = codeCandidates.some(value => exactCodeCandidateMatches(value, expected));
   const offer = Array.isArray(product.offers) ? product.offers[0] : product.offers;
   const structuredAvailability = offer?.availability ?? meta('meta[property="product:availability"]');
   const stockNodes = Array.from(document.querySelectorAll('[class*="stock" i],[id*="stock" i],[class*="avail" i],[id*="avail" i]'))
@@ -85,7 +99,7 @@ function resolveExactSearchResult(expectedCode) {
     expectedCode: String(expectedCode ?? ""),
     status: matches.length === 1 ? "EXACT_MATCH" : matches.length === 0 ? "NO_EXACT_MATCH" : "AMBIGUOUS_MATCH",
     matches: matches.slice(0, 8),
-    note: "Only visible result links containing the complete exact code are considered. No fuzzy or title-only match is followed."
+    note: "Only visible result links containing the exact supplier code or a documented Kato spare-code equivalent are considered. No fuzzy or title-only match is followed."
   };
 }
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
