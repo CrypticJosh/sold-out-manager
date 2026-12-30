@@ -458,3 +458,14 @@ h2 { font-size:18px; }
 .supplier-batch-progress-track span { display: block; height: 100%; border-radius: inherit; background: var(--accent, #6c9df5); transition: width .2s ease; }
 .supplier-batch-progress small, .kato-bulk-checker > small { color: var(--muted, #9aa3b2); font-size: 12px; }
 @media (max-width: 700px) { .supplier-batch-actions { width: 100%; } .supplier-batch-actions button { width: 100%; } }
+
+
+/* Keep the Kato batch action inside its panel at every viewport width. */
+.kato-bulk-checker .supplier-search-row { align-items:flex-start; flex-wrap:wrap; }
+.kato-bulk-checker .supplier-search-row>div:first-child { flex:1 1 280px; }
+.kato-bulk-checker .supplier-batch-actions { flex:0 1 auto; min-width:0; max-width:100%; }
+.kato-bulk-checker .supplier-batch-actions button { box-sizing:border-box; max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+@media (max-width:700px) {
+  .kato-bulk-checker .supplier-batch-actions { width:100%; }
+  .kato-bulk-checker .supplier-batch-actions button { width:100%; }
+}
