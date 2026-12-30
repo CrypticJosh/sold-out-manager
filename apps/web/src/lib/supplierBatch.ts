@@ -81,3 +81,26 @@ export function evaluateSupplierBatchInspection(inspection: SupplierBatchInspect
   }
   return classifySupplierAvailability(inspection.availabilityText);
 }
+
+/**
+ * Bachmann exposes two independent fields. Stock wording alone is not enough:
+ * Out of stock + ETA Arrived means discontinued; any other ETA means preorder.
+ * Preserve the raw fields in evidence at the caller.
+ */
+export function classifyBachmannAvailability(stockText: string, etaText: string): SupplierBatchDecision {
+  const stock = stockText.trim().toLowerCase().replace(/\s+/g, " ");
+  const eta = etaText.trim().toLowerCase().replace(/\s+/g, " ");
+  if (!stock || !eta) {
+    return { availability: "AMBIGUOUS", reason: "Bachmann stock and ETA fields must both be captured." };
+  }
+  if (/^in stock$|\binstock\b/.test(stock)) {
+    return { availability: "AVAILABLE", reason: "Bachmann explicitly reports the product in stock." };
+  }
+  if (/^out of stock$|\bsold out\b/.test(stock)) {
+    if (eta === "arrived") {
+      return { availability: "UNAVAILABLE", reason: "Bachmann reports Out of stock with ETA Arrived; classified as discontinued." };
+    }
+    return { availability: "AVAILABLE_TO_ORDER", reason: `Bachmann reports Out of stock with ETA "${etaText.trim()}"; classified as preorder.` };
+  }
+  return { availability: "AMBIGUOUS", reason: "Bachmann stock wording is not recognised; manual review required." };
+}

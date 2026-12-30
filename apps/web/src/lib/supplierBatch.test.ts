@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getManufacturerRule } from "./manufacturers";
-import { buildSupplierBatchQueue, classifySupplierAvailability, evaluateSupplierBatchInspection } from "./supplierBatch";
+import { buildSupplierBatchQueue, classifyBachmannAvailability, classifySupplierAvailability, evaluateSupplierBatchInspection } from "./supplierBatch";
 
 describe("manufacturer supplier batch queue", () => {
   it("normalises Kato supplier codes while preserving Shopify SKUs", () => {
@@ -46,5 +46,24 @@ describe("supplier availability interpretation", () => {
       exactCodeVerified: false, codeCandidates: ["WRONG"], availabilityText: "In Stock",
       productUrl: "https://example.com/item", productName: "Item"
     }).availability).toBe("AMBIGUOUS");
+  });
+});
+
+describe("Bachmann stock and ETA interpretation", () => {
+  it("treats in-stock as available regardless of ETA", () => {
+    expect(classifyBachmannAvailability("In stock", "Arrived").availability).toBe("AVAILABLE");
+    expect(classifyBachmannAvailability("In stock", "Expected March").availability).toBe("AVAILABLE");
+  });
+  it("treats out of stock with Arrived ETA as discontinued", () => {
+    const result = classifyBachmannAvailability("Out of stock", "Arrived");
+    expect(result.availability).toBe("UNAVAILABLE");
+    expect(result.reason).toContain("discontinued");
+  });
+  it.each(["Expected March", "TBA", "Due soon", "Expected 2027"])("treats out of stock with ETA %s as preorder", eta => {
+    expect(classifyBachmannAvailability("Out of stock", eta).availability).toBe("AVAILABLE_TO_ORDER");
+  });
+  it("requires both fields and sends unfamiliar stock wording to manual review", () => {
+    expect(classifyBachmannAvailability("Out of stock", "").availability).toBe("AMBIGUOUS");
+    expect(classifyBachmannAvailability("Contact dealer", "Arrived").availability).toBe("AMBIGUOUS");
   });
 });

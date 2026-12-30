@@ -136,8 +136,8 @@ export const INITIAL_MANUFACTURER_RULES: ManufacturerRule[] = ([
     id: "scenecraft", name: "Scenecraft", pilotOrder: 7,
     supplierSteps: [{ id: "bachmann", name: "Bachmann", method: "LIVE_SITE" }],
     stockLists: [], recommendation: markUnavailableWhenGone, requireExactCode: true,
-    specialHandling: ["Special code families SCE-42-, SCE-44- and SCE-47- need the previously discussed exception handling confirmed before automated decisions."],
-    notes: ["When confirmed out of stock, recommend unavailable/NLA rather than automatically archiving."]
+    specialHandling: ["Special code families SCE-42-, SCE-44- and SCE-47- need the previously discussed exception handling confirmed before automated decisions.", "Bachmann classification requires both Stock Availability and ETA: Out of stock + Arrived means discontinued; Out of stock + any other non-empty ETA means preorder."],
+    notes: ["Read both Stock Availability and ETA from the exact product page. In stock means AVAILABLE. Out of stock + ETA Arrived means discontinued/UNAVAILABLE. Out of stock + any other non-empty ETA means preorder/AVAILABLE_TO_ORDER. Missing or unfamiliar wording requires manual review.", "When confirmed discontinued, recommend unavailable/NLA rather than automatically archiving."]
   },
   {
     id: "cavalex-models", name: "Cavalex Models", pilotOrder: 8,
