@@ -23,7 +23,11 @@ function exactCodeInText(value, expected, options = {}) {
   // identifies Kato, matching the product-page verification rule.
   if (options.katoProduct === true) {
     const code = normaliseCode(expected);
-    aliases.push(code.startsWith("800-") ? "KSPARE " + code.slice(4) : "K" + code);
+    // Gaugemaster product pages expose Kato spare SKUs in the form
+    // K800-<suffix>, while the same page may label the part number
+    // SPARE <suffix>. Accept both exact, documented representations.
+    aliases.push("K" + code);
+    if (code.startsWith("800-")) aliases.push("KSPARE " + code.slice(4));
   }
   return [...new Set(aliases)].some(code => {
     const index = text.indexOf(code);
@@ -42,7 +46,8 @@ function exactCodeCandidateMatches(candidate, expected, options = {}) {
   // the product as Kato; do not apply it as a general fuzzy SKU rule.
   if (options.katoProduct !== true) return false;
   const code = normaliseCode(expected);
-  return normalised === (code.startsWith("800-") ? "KSPARE " + code.slice(4) : "K" + code);
+  return normalised === "K" + code ||
+    (code.startsWith("800-") && normalised === "KSPARE " + code.slice(4));
 }
 function collectStructuredProducts() {
   const products = [];
