@@ -24,7 +24,7 @@ export interface StoredSupplierEvidence {
   jobId: string;
   result: SupplierCheckResult;
   recordedAt: string;
-  recordedBy: "MANUAL" | "BROWSER_EXTENSION";
+  recordedBy: "MANUAL" | "BROWSER_EXTENSION" | "STOCK_LIST";
 }
 
 export interface StoredJobFile {
