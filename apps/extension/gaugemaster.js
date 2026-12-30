@@ -99,7 +99,7 @@ function inspectProductPage(expectedCode, manufacturerId) {
     productName: String(product.name ?? meta('meta[property="og:title"]') ?? document.querySelector("h1")?.textContent ?? "").trim().slice(0, 240),
     expectedCode: String(expectedCode ?? ""), codeCandidates,
     exactCodeVerified, matchedByKatoSkuPrefix: katoProduct && codeCandidates.some(value =>
-      normaliseCode(value) === "K" + expected
+      exactCodeCandidateMatches(value, expected, { katoProduct }) && !supplierCodeAliases(expected).includes(normaliseCode(value))
     ), structuredProductFound: structured.length > 0,
     availabilityText: wording,
     status: !exactCodeVerified ? "CODE_MISMATCH" : !wording ? "STOCK_UNCLEAR" : "EXACT_PRODUCT_INSPECTED",
