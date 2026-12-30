@@ -15,6 +15,6 @@ Manifest V3 extension for Chrome and Opera-compatible Chromium browsers.
 - Restricted handshake with the Sold Out Manager web app.
 - Open a supplier URL supplied by the operator in a new active browser tab.
 - Activate or close only tabs opened and tracked by this extension during the current browser session.
-- Managed tab IDs are held in `chrome.storage.session` and are cleared when the browser session ends.
+- Managed tab IDs are held in `chrome.storage.session` and are cleared when the browser session ends.\n- Operator-triggered, read-only inspection of a managed Gaugemaster Trade page for structured product details, possible product codes and visible stock wording. This is diagnostic assistance only; it does not decide availability or submit evidence.
 
-Supplier URLs must be complete HTTPS URLs. The extension does not guess supplier URLs, store credentials, scrape pages, or bypass supplier access controls. Supplier searches and availability decisions remain operator-controlled until a supplier-specific adapter has been verified.
+Supplier URLs must be complete HTTPS URLs. The extension does not guess supplier URLs, store credentials, or bypass supplier access controls. Gaugemaster inspection reads the visible page only when the operator requests it; detected codes and stock wording must be verified manually.
