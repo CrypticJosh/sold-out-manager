@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getManufacturerRule, getSupplierProductCode, INITIAL_MANUFACTURER_RULES, validateManufacturerRegistry } from "./manufacturers";
+import { getManufacturerRule, getSupplierProductCode, isSupplierProductCodeMatch, INITIAL_MANUFACTURER_RULES, validateManufacturerRegistry } from "./manufacturers";
 
 describe("initial manufacturer rule registry", () => {
   it("contains the ten agreed pilot manufacturers in the documented pilot sequence", () => {
@@ -39,5 +39,29 @@ describe("initial manufacturer rule registry", () => {
     const rule = getManufacturerRule("heljan")!;
     const invalid = { ...rule, supplierSteps: [...rule.supplierSteps, { id: "other", name: "Other", method: "LIVE_SITE" as const }] };
     expect(validateManufacturerRegistry([invalid])).toContain("Heljan: When it's gone, it's gone must not have fallback suppliers.");
+  });
+});
+
+
+describe("isSupplierProductCodeMatch", () => {
+  const kato = getManufacturerRule("kato");
+  const dapol = getManufacturerRule("dapol");
+
+  it("accepts the K-prefixed Gaugemaster Kato catalogue SKU", () => {
+    expect(isSupplierProductCodeMatch("K10-008A", "10-008A", kato, "gaugemaster")).toBe(true);
+  });
+
+  it("accepts an exact Kato supplier code", () => {
+    expect(isSupplierProductCodeMatch("10-008A", "10-008A", kato, "gaugemaster")).toBe(true);
+  });
+
+  it("does not apply the K prefix equivalence to other manufacturers or suppliers", () => {
+    expect(isSupplierProductCodeMatch("K10-008A", "10-008A", dapol, "gaugemaster")).toBe(false);
+    expect(isSupplierProductCodeMatch("K10-008A", "10-008A", kato, "other-supplier")).toBe(false);
+  });
+
+  it("rejects unrelated or partial codes", () => {
+    expect(isSupplierProductCodeMatch("K10-008B", "10-008A", kato, "gaugemaster")).toBe(false);
+    expect(isSupplierProductCodeMatch("10-008", "10-008A", kato, "gaugemaster")).toBe(false);
   });
 });
