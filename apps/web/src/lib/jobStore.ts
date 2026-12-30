@@ -1,11 +1,20 @@
 import type { ImportResult } from "./productImport";
-import type { ReviewJob } from "@sold-out-manager/shared";
+import type { ReviewJob, SupplierCheckResult } from "@sold-out-manager/shared";
 
 const DATABASE = "sold-out-manager";
 const STORE = "imports";
 const JOB_STORE = "jobs";
 const FILE_STORE = "job-files";
-const VERSION = 3;
+const EVIDENCE_STORE = "supplier-evidence";
+const VERSION = 4;
+
+export interface StoredSupplierEvidence {
+  id: string;
+  jobId: string;
+  result: SupplierCheckResult;
+  recordedAt: string;
+  recordedBy: "MANUAL" | "BROWSER_EXTENSION";
+}
 
 export interface StoredJobFile {
   id: string;
@@ -32,6 +41,10 @@ function openDatabase(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains(FILE_STORE)) {
         const files = db.createObjectStore(FILE_STORE, { keyPath: "id" });
         files.createIndex("jobId", "jobId", { unique: false });
+      }
+      if (!db.objectStoreNames.contains(EVIDENCE_STORE)) {
+        const evidence = db.createObjectStore(EVIDENCE_STORE, { keyPath: "id" });
+        evidence.createIndex("jobId", "jobId", { unique: false });
       }
     };
     request.onsuccess = () => resolve(request.result);
@@ -78,8 +91,14 @@ export async function deleteReviewJob(id: string): Promise<void> {
   const db = await openDatabase();
   try {
     await new Promise<void>((resolve, reject) => {
-      const transaction = db.transaction([JOB_STORE, FILE_STORE], "readwrite");
+      const transaction = db.transaction([JOB_STORE, FILE_STORE, EVIDENCE_STORE], "readwrite");
       transaction.objectStore(JOB_STORE).delete(id);
+      const evidenceIndex = transaction.objectStore(EVIDENCE_STORE).index("jobId");
+      const evidenceRequest = evidenceIndex.openKeyCursor(IDBKeyRange.only(id));
+      evidenceRequest.onsuccess = () => {
+        const cursor = evidenceRequest.result;
+        if (cursor) { transaction.objectStore(EVIDENCE_STORE).delete(cursor.primaryKey); cursor.continue(); }
+      };
       const index = transaction.objectStore(FILE_STORE).index("jobId");
       const request = index.openKeyCursor(IDBKeyRange.only(id));
       request.onsuccess = () => {
@@ -126,4 +145,15 @@ export async function clearLocalWorkspace(): Promise<void> {
     request.onerror = () => reject(request.error ?? new Error("Local data was cleared, but the empty database could not be removed."));
     request.onblocked = () => resolve();
   });
+}
+
+export async function saveSupplierEvidence(evidence: StoredSupplierEvidence): Promise<void> {
+  if (!evidence.id.trim() || !evidence.jobId.trim() || !evidence.result.sku.trim()) throw new Error("Supplier evidence requires an id, job and product SKU.");
+  await runTransaction(EVIDENCE_STORE, "readwrite", store => store.put(evidence), "Could not save supplier evidence.");
+}
+export async function listSupplierEvidence(jobId: string): Promise<StoredSupplierEvidence[]> {
+  return runTransaction<StoredSupplierEvidence[]>(EVIDENCE_STORE, "readonly", store => store.index("jobId").getAll(IDBKeyRange.only(jobId)), "Could not load supplier evidence.");
+}
+export async function deleteSupplierEvidence(id: string): Promise<void> {
+  await runTransaction(EVIDENCE_STORE, "readwrite", store => store.delete(id), "Could not delete supplier evidence.");
 }
