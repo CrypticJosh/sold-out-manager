@@ -63,7 +63,14 @@ export function GaugemasterBulkChecker({ job, onEvidenceSaved }: { job: ReviewJo
       const currentQueue = buildSupplierRunPlan(products, rule, existing.map(item => item.result)).items.filter(item => item.action === "LIVE_SITE" && item.step?.id === "gaugemaster");
       const currentQueueSkus = currentQueue.map(item => item.sku);
       if (current.queueSkus?.join("\n") !== currentQueueSkus.join("\n")) current = { ...current, nextIndex: 0, total: currentQueue.length, queueSkus: currentQueueSkus };
-      let tabId = current.tabId ?? undefined;\n      if (tabId === undefined) {\n        const managed = await listSupplierTabs();\n        tabId = managed.tabs?.find(tab => /^(www\\.)?gaugemastertrade\\.com$/i.test(new URL(tab.url).hostname))?.tabId;\n      }
+      let tabId = current.tabId ?? undefined;
+      if (tabId === undefined) {
+        const managed = await listSupplierTabs();
+        tabId = managed.tabs?.find(tab => {
+          try { return /^(www\\.)?gaugemastertrade\\.com$/i.test(new URL(tab.url).hostname); }
+          catch { return false; }
+        })?.tabId;
+      }
       for (let index = current.nextIndex; index < currentQueue.length; index += 1) {
         if (pauseRequested.current) break;
         const queued = currentQueue[index];
@@ -129,10 +136,10 @@ export function GaugemasterBulkChecker({ job, onEvidenceSaved }: { job: ReviewJo
       }
       const status = current.nextIndex >= currentQueue.length ? "COMPLETED" : "PAUSED";
       let closeWarning = "";
-      if (status === "COMPLETED" && tabId !== undefined && Number.isInteger(tabId)) {
-        const closed = await closeSupplierTab(tabId);
+      if (status === "COMPLETED") {
+        const closed = await closeSupplierTabsForHost("www.gaugemastertrade.com");
         if (closed.ok) tabId = undefined;
-        else closeWarning = " The Gaugemaster tab could not be closed automatically; please close it manually.";
+        else closeWarning = " One or more managed Gaugemaster tabs could not be closed automatically; please close them manually.";
       }
       current = { ...current, status, total: currentQueue.length, queueSkus: currentQueueSkus, tabId: tabId ?? null, updatedAt: new Date().toISOString() };
       await saveBatchCheckpoint(current); setCheckpoint(current);
