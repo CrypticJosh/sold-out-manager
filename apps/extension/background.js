@@ -248,8 +248,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if (!await waitComplete("https://www.bachmann.co.uk/")) { sendResponse({ok:true,tabId,lookup:{status:"PAGE_LOAD_FAILED",expectedCode:sku,note:"Bachmann homepage did not finish loading; no stock conclusion made."}}); return; }
       const submitted=await new Promise(resolve=>chrome.tabs.sendMessage(tabId,{type:"SOM_BACHMANN_SUBMIT_SEARCH",sku},response=>resolve(chrome.runtime.lastError?null:response)));
       if (!submitted || submitted.status!=="SEARCH_SUBMITTED") { sendResponse({ok:true,tabId,lookup:{status:submitted?.status??"PAGE_UNAVAILABLE",expectedCode:sku,note:submitted?.note??"Bachmann search adapter did not respond; no stock conclusion made."}}); return; }
-      await new Promise(resolve=>setTimeout(resolve,1400));
-      const search=await new Promise(resolve=>chrome.tabs.sendMessage(tabId,{type:"SOM_BACHMANN_RESOLVE_SEARCH",sku},response=>resolve(chrome.runtime.lastError?null:response)));
+      let search=null;
+      for(let attempt=0;attempt<7;attempt+=1){
+        search=await new Promise(resolve=>chrome.tabs.sendMessage(tabId,{type:"SOM_BACHMANN_RESOLVE_SEARCH",sku},response=>resolve(chrome.runtime.lastError?null:response)));
+        if(search && search.status!=="NO_EXACT_MATCH") break;
+        if(attempt<6) await new Promise(resolve=>setTimeout(resolve,900));
+      }
       if (!search || search.status!=="EXACT_MATCH" || search.matches?.length!==1) {
         sendResponse({ok:true,tabId,lookup:{status:search?.status??"PAGE_UNAVAILABLE",expectedCode:sku,searchResult:search,note:"No unique exact Bachmann product result was opened. No stock conclusion has been made."}}); return;
       }
