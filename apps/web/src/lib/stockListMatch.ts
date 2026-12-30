@@ -11,6 +11,7 @@ export interface StockListMatchOptions {
   codeColumn: string;
   quantityColumn?: string;
   positiveQuantityUsesFallback?: boolean;
+  getProductCode?: (sku: string) => string;
 }
 
 function parseQuantity(value: string): number | null {
@@ -20,15 +21,14 @@ function parseQuantity(value: string): number | null {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : Number.NaN;
 }
 
-/** Exact, case-sensitive SKU matching after trimming whitespace. Never fuzzy-matches. */
-export function matchProductsToStockList(
-  source: string,
+/** Match already-parsed spreadsheet rows. Exact, case-sensitive matching after trimming; never fuzzy-matches. */
+export function matchProductRowsToStockList(
+  rows: string[][],
   products: Array<{ sku: string }>,
   options: StockListMatchOptions
 ): StockListMatch[] {
-  const rows = parseCsv(source);
   if (rows.length < 2) throw new Error("The stock list must contain a header and at least one data row.");
-  const headers = rows[0].map((value, index) => (index === 0 ? value.replace(/^\uFEFF/, "") : value).trim());
+  const headers = rows[0].map((value, index) => (index === 0 ? value.replace(/^\\uFEFF/, "") : value).trim());
   if (headers.some(header => !header) || new Set(headers).size !== headers.length) {
     throw new Error("The stock list contains blank or duplicate column headings.");
   }
@@ -48,10 +48,10 @@ export function matchProductsToStockList(
   }
 
   return products.map(({ sku }) => {
-    const code = sku.trim();
+    const code = (options.getProductCode?.(sku) ?? sku).trim();
     const matches = records.get(code) ?? [];
-    if (!code) return { sku, status: "MANUAL_REVIEW", explanation: "Shopify SKU is blank; exact matching cannot be performed." };
-    if (!matches.length) return { sku, status: "NOT_FOUND", explanation: "No exact, case-sensitive product-code match was found in the uploaded stock list." };
+    if (!sku.trim()) return { sku, status: "MANUAL_REVIEW", explanation: "Shopify SKU is blank; exact matching cannot be performed." };
+    if (!matches.length) return { sku, status: "NOT_FOUND", explanation: `No exact, case-sensitive product-code match was found for supplier code ${code} in the uploaded stock list.` };
     if (matches.length > 1) return { sku, status: "MANUAL_REVIEW", explanation: "The product code appears more than once in the stock list; duplicate rows need review." };
     const record = matches[0];
     if (record.malformed) return { sku, status: "MANUAL_REVIEW", explanation: "The matching stock-list row has a different number of columns from the header." };
@@ -66,4 +66,13 @@ export function matchProductsToStockList(
     }
     return { sku, status: "PRESENT", quantity: record.quantity, explanation: "Exact product-code match found with a valid quantity." };
   });
+}
+
+/** CSV compatibility wrapper; XLS and CSV uploads share the same row matcher. */
+export function matchProductsToStockList(
+  source: string,
+  products: Array<{ sku: string }>,
+  options: StockListMatchOptions
+): StockListMatch[] {
+  return matchProductRowsToStockList(parseCsv(source), products, options);
 }
