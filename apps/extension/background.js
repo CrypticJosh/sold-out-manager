@@ -276,6 +276,29 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
+  if (message?.type === "SOM_CLOSE_SUPPLIER_TABS_FOR_HOST") {
+    (async () => {
+      const host = typeof message.host === "string" ? message.host.toLowerCase() : "";
+      const allowed = new Set(["www.gaugemastertrade.com","gaugemastertrade.com","www.bachmann.co.uk","bachmann.co.uk"]);
+      if (!allowed.has(host)) { sendResponse({ok:false,error:"Supplier host is not approved for managed-tab cleanup."}); return; }
+      const ids = await getManagedTabs();
+      const matches = [];
+      for (const id of ids) {
+        try {
+          const tab = await chrome.tabs.get(id);
+          if (new URL(tab.url ?? "").hostname === host) matches.push(id);
+        } catch { /* stale managed tab */ }
+      }
+      const failed = [];
+      for (const id of matches) {
+        try { await chrome.tabs.remove(id); } catch { failed.push(id); }
+      }
+      await setManagedTabs(ids.filter(id => !matches.includes(id) || failed.includes(id)));
+      sendResponse({ok:failed.length===0,closed:matches.length-failed.length,failed});
+    })().catch(() => sendResponse({ok:false,error:"Could not close managed supplier tabs."}));
+    return true;
+  }
+
   if (message?.type === "SOM_LIST_SUPPLIER_TABS") {
     (async () => {
       const ids = await getManagedTabs();
