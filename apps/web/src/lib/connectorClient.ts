@@ -35,14 +35,17 @@ export async function pingBrowserConnector(timeoutMs = 1200): Promise<boolean> {
   return response.ok === true;
 }
 
-export function openSupplierTab(value: string): Promise<ConnectorResponse> {
-  let url: URL;
+export function isValidSupplierUrl(value: string): boolean {
   try {
-    url = new URL(value);
+    const url = new URL(value);
+    return url.protocol === "https:" && Boolean(url.hostname) && !url.username && !url.password;
   } catch {
-    return Promise.resolve({ ok: false, error: "Enter a complete supplier URL." });
+    return false;
   }
-  if (url.protocol !== "https:" || url.username || url.password) {
+}
+
+export function openSupplierTab(value: string): Promise<ConnectorResponse> {
+  if (!isValidSupplierUrl(value)) {
     return Promise.resolve({ ok: false, error: "Supplier tabs must use a valid HTTPS URL." });
   }
   return sendConnectorCommand("SOM_OPEN_SUPPLIER_TAB", { url: url.href });
