@@ -34,8 +34,7 @@ function exportRows(rows: ImportResult["products"], filename: string) {
     formatQuantity(row.warehouse), formatQuantity(row.shop), formatQuantity(row.station),
     row.inventoryPolicy, row.tags.join("; ")
   ].map(escape).join(","))];
-  const blob = new Blob(["\uFEFF" + lines.join("\r
-")], { type: "text/csv;charset=utf-8" });
+  const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url; anchor.download = filename; anchor.click();
