@@ -78,40 +78,63 @@ function inspectProductPage(expectedCode) {
 function resolveExactSearchResult(expectedCode) {
   const matches = new Map();
   const allowedHosts = new Set(["www.gaugemastertrade.com", "gaugemastertrade.com"]);
-  const addLink = (anchor, contextText) => {
-    if (!anchor?.href) return;
+  const productLinkSelector = [
+    "a.product-item-link",
+    "a.product-item-photo",
+    "a.product.photo",
+    ".product-item-info > a[href]"
+  ].join(",");
+  const cardSelector = [
+    ".product-item",
+    ".product-item-info",
+    ".products-grid li.item",
+    ".products-list li.item",
+    "li.item.product",
+    "[data-product-sku]"
+  ].join(",");
+  const addProductLink = (anchor, cardText) => {
+    if (!anchor?.href || anchor.getClientRects().length === 0) return;
     let url;
     try { url = new URL(anchor.href); } catch { return; }
-    if (url.protocol !== "https:" || !allowedHosts.has(url.hostname) || /catalogsearch\/result/i.test(url.pathname)) return;
+    if (url.protocol !== "https:" || !allowedHosts.has(url.hostname)) return;
+    const path = url.pathname.replace(/\\/+$/, "") || "/";
+    // Never treat navigation, category, compare, account or search links as
+    // products, even when a broad page container happens to contain the SKU.
+    if (path === "/" || /\\/(?:catalogsearch|catalog|compare|wishlist|customer|checkout|sales|contact|about)(?:\\/|$)/i.test(path)) return;
+    if (!/\\.html$/i.test(path) && !/\\/product\\//i.test(path)) return;
     url.hash = "";
-    const label = String(anchor.innerText || anchor.getAttribute("title") || contextText || "").replace(/\s+/g, " ").trim().slice(0, 220);
-    matches.set(url.href, { url: url.href, label });
+    matches.set(url.href, {
+      url: url.href,
+      label: String(anchor.innerText || anchor.getAttribute("title") || cardText || "")
+        .replace(/\\s+/g, " ").trim().slice(0, 220)
+    });
   };
-  // Magento commonly renders image and title links as siblings. Search a
-  // bounded ancestor chain for the exact code, then collect links in that card.
-  for (const anchor of document.querySelectorAll("a[href]")) {
-    if (anchor.getClientRects().length === 0) continue;
-    const directText = [anchor.innerText, anchor.getAttribute("title"), anchor.getAttribute("aria-label"), anchor.getAttribute("data-product-sku")].join(" ");
-    if (exactCodeInText(directText, expectedCode)) {
-      addLink(anchor, directText);
-      continue;
-    }
-    let ancestor = anchor.parentElement;
-    for (let depth = 0; ancestor && depth < 6; depth += 1, ancestor = ancestor.parentElement) {
-      const contextText = [ancestor.innerText, ancestor.getAttribute("data-product-sku"), ancestor.getAttribute("data-sku")].join(" ");
-      if (!exactCodeInText(contextText, expectedCode)) continue;
-      for (const link of ancestor.querySelectorAll("a[href]")) {
-        if (link.getClientRects().length) addLink(link, contextText);
-      }
-      break;
+
+  // Only inspect Magento product-card elements. The previous ancestor walk
+  // could climb into a page-wide wrapper containing the SKU and then collect
+  // every visible navigation link (Home, Compare Products, category links).
+  // That produced false AMBIGUOUS_MATCH outcomes unrelated to products.
+  const cards = new Set(document.querySelectorAll(cardSelector));
+  for (const card of cards) {
+    if (card.getClientRects().length === 0) continue;
+    const cardText = [
+      card.innerText,
+      card.getAttribute("data-product-sku"),
+      card.getAttribute("data-sku")
+    ].join(" ");
+    const explicitSku = normaliseCode(card.getAttribute("data-product-sku") || card.getAttribute("data-sku"));
+    if (!exactCodeInText(cardText, expectedCode) && !exactCodeCandidateMatches(explicitSku, expectedCode)) continue;
+    for (const link of card.querySelectorAll(productLinkSelector)) {
+      addProductLink(link, cardText);
     }
   }
+
   const found = [...matches.values()];
   return {
     expectedCode: String(expectedCode ?? ""),
     status: found.length === 1 ? "EXACT_MATCH" : found.length === 0 ? "NO_EXACT_MATCH" : "AMBIGUOUS_MATCH",
     matches: found.slice(0, 8),
-    note: "Visible Magento product cards are checked across image/title sibling links. Only exact supplier-code tokens or documented Kato spare-code equivalents are followed; title-only or fuzzy matching is not used."
+    note: "Only visible Magento product-card links are considered. Navigation, category, comparison and search links are excluded; the exact supplier code must appear in the matching product card or its explicit SKU attribute."
   };
 }
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
