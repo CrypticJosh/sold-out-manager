@@ -99,7 +99,7 @@ export function StockListUploads({ jobs }: { jobs: ReviewJob[] }) {
       const mapped = currentFiles.filter(file => file.validationStatus === "MAPPED" && !!file.codeColumn);
       const results = await Promise.all(mapped.map(async file => {
         try {
-          const parsed = await readStockListRows(file.blob, file.format);
+          const parsed = await readStockListRows(file.blob, file.format, file.requirementId);
           const matches = matchProductRowsToStockList(parsed.rows, job.productRows ?? [], {
             codeColumn: file.codeColumn!,
             quantityColumn: file.quantityColumn,
@@ -125,7 +125,7 @@ export function StockListUploads({ jobs }: { jobs: ReviewJob[] }) {
     if (file.size > 25 * 1024 * 1024) { setError("Stock-list files must be 25 MB or smaller."); return; }
     let preview: SheetPreview;
     try {
-      const parsed = await readStockListRows(file, format);
+      const parsed = await readStockListRows(file, format, requirementId);
       preview = createPreview(parsed.sheetName, parsed.rows);
     } catch (reason) { setError(reason instanceof Error ? reason.message : `Could not read this ${format} workbook.`); return; }
     setBusy(true);
