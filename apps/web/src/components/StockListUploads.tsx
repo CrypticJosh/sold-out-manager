@@ -104,6 +104,7 @@ export function StockListUploads({ jobs }: { jobs: ReviewJob[] }) {
             codeColumn: file.codeColumn!,
             quantityColumn: file.quantityColumn,
             positiveQuantityUsesFallback: job.manufacturerId === "scalextric" && file.requirementId === "hornby-stock-list",
+            presenceMeansAvailable: rule?.supplierSteps.find(step => step.id === file.requirementId)?.presenceMeansAvailable === true,
             getProductCode: sku => getSupplierProductCode(sku, rule, file.requirementId)
           });
           return [file.id, matches] as const;
