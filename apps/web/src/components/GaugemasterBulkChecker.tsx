@@ -67,7 +67,7 @@ export function GaugemasterBulkChecker({ job, onEvidenceSaved }: { job: ReviewJo
       if (tabId === undefined) {
         const managed = await listSupplierTabs();
         tabId = managed.tabs?.find(tab => {
-          try { return /^(www\\.)?gaugemastertrade\\.com$/i.test(new URL(tab.url).hostname); }
+          try { return /^(www\.)?gaugemastertrade\.com$/i.test(new URL(tab.url).hostname); }
           catch { return false; }
         })?.tabId;
       }
