@@ -100,3 +100,30 @@ export async function listJobFiles(jobId: string): Promise<StoredJobFile[]> {
 export async function deleteJobFile(id: string): Promise<void> {
   await runTransaction(FILE_STORE, "readwrite", store => store.delete(id), "Could not remove the stock-list file.");
 }
+
+/** Clears every object store before attempting database deletion, so an open second tab cannot leave saved jobs behind. */
+export async function clearLocalWorkspace(): Promise<void> {
+  const db = await openDatabase();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const names = Array.from(db.objectStoreNames);
+      if (!names.length) { resolve(); return; }
+      const transaction = db.transaction(names, "readwrite");
+      for (const name of names) transaction.objectStore(name).clear();
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error ?? new Error("Could not clear all local workspace data."));
+      transaction.onabort = () => reject(transaction.error ?? new Error("The local workspace reset was cancelled."));
+    });
+  } finally {
+    db.close();
+  }
+
+  // Deletion is a tidy-up step. All stores have already been cleared, so a
+  // second open tab blocking database removal cannot preserve saved jobs.
+  await new Promise<void>((resolve, reject) => {
+    const request = indexedDB.deleteDatabase(DATABASE);
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error ?? new Error("Local data was cleared, but the empty database could not be removed."));
+    request.onblocked = () => resolve();
+  });
+}

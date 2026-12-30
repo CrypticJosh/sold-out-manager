@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity, AlertTriangle, ArrowDownToLine, ArrowRight, Boxes, CheckCircle2,
-  CircleHelp, Moon, PackageSearch, Search, Sun, Upload, Workflow, X
+  CircleHelp, Moon, PackageSearch, Search, Sun, Upload, Workflow, X, Trash2
 } from "lucide-react";
 import { parseShopifyExport, type ImportDisposition, type ImportResult } from "./lib/productImport";
-import { clearImport, loadImport, saveImport, listReviewJobs, saveReviewJob } from "./lib/jobStore";
+import { clearImport, clearLocalWorkspace, loadImport, saveImport, listReviewJobs, saveReviewJob } from "./lib/jobStore";
 import { INITIAL_MANUFACTURER_RULES, getManufacturerRule } from "./lib/manufacturers";
 import { buildManufacturerJobDraft } from "./lib/jobSelection";
 import type { ReviewJob } from "@sold-out-manager/shared";
@@ -61,6 +61,9 @@ function App() {
   const [selectedVendorForJob, setSelectedVendorForJob] = useState("");
   const [jobError, setJobError] = useState("");
   const [creatingJob, setCreatingJob] = useState(false);
+  const [resetDialogOpen, setResetDialogOpen] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [resetError, setResetError] = useState("");
   const [importing, setImporting] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [filter, setFilter] = useState<Filter>("ELIGIBLE");
@@ -125,6 +128,27 @@ function App() {
     }
   }
 
+  async function handleResetWorkspace() {
+    setResetting(true); setResetError("");
+    try {
+      await clearLocalWorkspace();
+      // Keep only the user's chosen colour theme; remove any other app-local
+      // preferences/cache keys so reset returns this origin to first-run state.
+      for (const key of Object.keys(localStorage)) {
+        if (key !== "som-theme") localStorage.removeItem(key);
+      }
+      sessionStorage.clear();
+      setResult(null); setSavedJobs([]); setQuery(""); setVendor("ALL"); setFilter("ELIGIBLE"); setPage(0);
+      setImportError(""); setStorageError(""); setJobError(""); setSelectedVendorForJob("");
+      setSelectedManufacturerId(INITIAL_MANUFACTURER_RULES[0].id);
+      setConnectorConnected(false);
+      if (fileInput.current) fileInput.current.value = "";
+      setResetDialogOpen(false);
+    } catch (error) {
+      setResetError(error instanceof Error ? error.message : "Could not reset the local workspace.");
+    } finally { setResetting(false); }
+  }
+
   async function handleClear() {
     if (!window.confirm("Clear the saved import and its product data from this browser?")) return;
     try {
@@ -163,7 +187,7 @@ function App() {
     </aside>
 
     <main className="main-content" id="overview">
-      <header className="topbar"><div className="breadcrumb">Workspace <span>/</span> Overview</div><div className="top-actions"><span className="environment">LOCAL WORKSPACE</span><button className="theme-toggle" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label="Toggle colour theme">{theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}</button></div></header>
+      <header className="topbar"><div className="breadcrumb">Workspace <span>/</span> Overview</div><div className="top-actions"><span className="environment">LOCAL WORKSPACE</span><button className="reset-trigger" onClick={() => { setResetError(""); setResetDialogOpen(true); }}><Trash2 size={15}/>Reset workspace</button><button className="theme-toggle" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label="Toggle colour theme">{theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}</button></div></header>
       <div className="page-content">
         <section className="welcome-row">
           <div><div className="eyebrow">PRODUCT OPERATIONS</div><h1>Overview</h1><p className="subtitle">Import, validate and organise sold-out products before supplier checks begin.</p></div>
@@ -259,6 +283,15 @@ function App() {
             <div className="status-note">Bargain-tagged and -PO pre-owned products are excluded. No Shopify changes are made.</div>
           </article>
         </section>}
+        {resetDialogOpen && <div className="reset-overlay" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !resetting) setResetDialogOpen(false); }}>
+          <section className="reset-dialog" role="dialog" aria-modal="true" aria-labelledby="reset-dialog-title" aria-describedby="reset-dialog-description">
+            <div className="reset-dialog-heading"><span className="reset-warning-icon"><AlertTriangle size={21}/></span><div><div className="eyebrow">DESTRUCTIVE ACTION</div><h2 id="reset-dialog-title">Reset local workspace?</h2></div></div>
+            <p id="reset-dialog-description">This permanently deletes all saved jobs and queues, job history, uploaded supplier files, saved matching data and the imported Shopify product export from this browser.</p>
+            <p className="reset-retain-note">Manufacturer rules, the browser extension and your appearance preference will be kept. Other browsers are not affected.</p>
+            <div className="reset-dialog-actions"><button className="quiet-button" disabled={resetting} onClick={() => setResetDialogOpen(false)}>Cancel</button><button className="danger-button" disabled={resetting} onClick={handleResetWorkspace}><Trash2 size={15}/>{resetting ? "Resetting…" : "Delete local data"}</button></div>
+            {resetError && <div className="import-error" role="alert"><AlertTriangle size={16}/>{resetError}</div>}
+          </section>
+        </div>}
         <footer className="footer"><span>Sold Out Manager</span><span>Review-first product operations · No Shopify changes are made</span><a href="https://github.com/CrypticJosh/sold-out-manager" target="_blank" rel="noreferrer">Repository <ArrowRight size={13}/></a></footer>
       </div>
     </main>
