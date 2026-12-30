@@ -70,7 +70,7 @@ The app does not make Shopify changes. Live supplier checks are not yet connecte
 
 ## Browser connector
 
-Load the unpacked `apps/extension` directory from the extensions page in Chrome or Opera GX while the web app is running locally. The initial extension only exposes a restricted connection handshake; it does not automate supplier sites yet. The extension does not store supplier credentials.
+Load the unpacked `apps/extension` directory from the extensions page in Chrome or Opera GX. The extension supports the local Vite app and the GitHub Pages app, and the sidebar reports whether the handshake succeeded. The initial extension only exposes a restricted connection handshake; it does not automate supplier sites yet. The extension does not store supplier credentials.
 
 ## Data and safety principles
 

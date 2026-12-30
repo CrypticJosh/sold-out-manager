@@ -1,19 +1,30 @@
-const APP_ORIGINS = new Set(["http://localhost:5173", "http://127.0.0.1:5173"]);
+const APP_ORIGINS = new Set([
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+  "https://crypticjosh.github.io"
+]);
 
-chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!sender.url) {
-    sendResponse({ ok: false, error: "Untrusted sender" });
+    sendResponse({ ok: false, error: "Missing sender URL" });
     return false;
   }
 
-  const senderOrigin = new URL(sender.url).origin;
+  let senderOrigin;
+  try {
+    senderOrigin = new URL(sender.url).origin;
+  } catch {
+    sendResponse({ ok: false, error: "Invalid sender URL" });
+    return false;
+  }
+
   if (!APP_ORIGINS.has(senderOrigin)) {
     sendResponse({ ok: false, error: "Origin is not authorised" });
     return false;
   }
 
   if (message?.type === "SOM_CONNECTOR_PING") {
-    sendResponse({ ok: true, connector: "sold-out-manager", version: "0.1.0" });
+    sendResponse({ ok: true, connector: "sold-out-manager", version: "0.2.0" });
     return false;
   }
 

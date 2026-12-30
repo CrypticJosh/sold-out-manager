@@ -1,27 +1,26 @@
 {
   "manifest_version": 3,
   "name": "Sold Out Manager Connector",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Connects the Sold Out Manager workspace to user-controlled supplier browser tabs.",
-  "permissions": [
-    "tabs",
-    "storage"
-  ],
+  "permissions": ["tabs", "storage"],
   "host_permissions": [
-    "http://localhost/*",
-    "http://127.0.0.1/*"
+    "http://localhost:5173/*",
+    "http://127.0.0.1:5173/*",
+    "https://crypticjosh.github.io/*"
   ],
   "background": {
     "service_worker": "background.js",
     "type": "module"
   },
-  "action": {
-    "default_title": "Sold Out Manager Connector"
-  },
-  "externally_connectable": {
+  "content_scripts": [{
     "matches": [
       "http://localhost:5173/*",
-      "http://127.0.0.1:5173/*"
-    ]
-  }
+      "http://127.0.0.1:5173/*",
+      "https://crypticjosh.github.io/*"
+    ],
+    "js": ["bridge.js"],
+    "run_at": "document_start"
+  }],
+  "action": { "default_title": "Sold Out Manager Connector" }
 }
