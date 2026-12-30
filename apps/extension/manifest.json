@@ -1,26 +1,47 @@
 {
   "manifest_version": 3,
   "name": "Sold Out Manager Connector",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Connects the Sold Out Manager workspace to user-controlled supplier browser tabs.",
-  "permissions": ["tabs", "storage"],
+  "permissions": [
+    "tabs",
+    "storage"
+  ],
   "host_permissions": [
     "http://localhost:5173/*",
     "http://127.0.0.1:5173/*",
-    "https://crypticjosh.github.io/*"
+    "https://crypticjosh.github.io/*",
+    "https://www.gaugemastertrade.com/*",
+    "https://gaugemastertrade.com/*"
   ],
   "background": {
     "service_worker": "background.js",
     "type": "module"
   },
-  "content_scripts": [{
-    "matches": [
-      "http://localhost:5173/*",
-      "http://127.0.0.1:5173/*",
-      "https://crypticjosh.github.io/*"
-    ],
-    "js": ["bridge.js"],
-    "run_at": "document_start"
-  }],
-  "action": { "default_title": "Sold Out Manager Connector" }
+  "content_scripts": [
+    {
+      "matches": [
+        "http://localhost:5173/*",
+        "http://127.0.0.1:5173/*",
+        "https://crypticjosh.github.io/*"
+      ],
+      "js": [
+        "bridge.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://www.gaugemastertrade.com/*",
+        "https://gaugemastertrade.com/*"
+      ],
+      "js": [
+        "gaugemaster.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "Sold Out Manager Connector"
+  }
 }

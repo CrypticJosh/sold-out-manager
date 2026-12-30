@@ -423,3 +423,13 @@ h2 { font-size:18px; }
 .supplier-open-button { min-height:42px; align-self:start; padding-inline:14px; white-space:nowrap; }
 .supplier-open-button:disabled { opacity:.45; cursor:not-allowed; }
 @media(max-width:640px) { .supplier-open-button { width:100%; } }
+
+
+.supplier-page-inspection {
+  display:grid; gap:6px; margin-top:10px; padding:12px;
+  border:1px solid var(--border); border-radius:8px;
+  background:var(--surface);
+}
+.supplier-page-inspection strong { font-size:13px; }
+.supplier-page-inspection small { color:var(--muted); font-size:11px; line-height:1.45; overflow-wrap:anywhere; }
+.supplier-page-inspection a { width:fit-content; font-size:12px; }
