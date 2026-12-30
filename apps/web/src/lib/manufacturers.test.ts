@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getManufacturerRule, getSupplierProductCode, INITIAL_MANUFACTURER_RULES, validateManufacturerRegistry } from "./manufacturers";
+import { getManufacturerRule, getSupplierProductCode, isSupplierProductCodeMatch, INITIAL_MANUFACTURER_RULES, validateManufacturerRegistry } from "./manufacturers";
 
 describe("initial manufacturer rule registry", () => {
   it("contains the ten agreed pilot manufacturers in the documented pilot sequence", () => {
