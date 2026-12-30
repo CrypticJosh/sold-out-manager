@@ -4,7 +4,7 @@ import type { ReviewJob } from "@sold-out-manager/shared";
 import { getManufacturerRule } from "../lib/manufacturers";
 import { resolveSupplierSequence } from "../lib/supplierSequence";
 import { deleteSupplierEvidence, listSupplierEvidence, saveSupplierEvidence, type StoredSupplierEvidence } from "../lib/jobStore";
-import { activateSupplierTab, closeSupplierTab, openSupplierTab } from "../lib/connectorClient";
+import { activateSupplierTab, closeSupplierTab, listSupplierTabs, openSupplierTab } from "../lib/connectorClient";
 
 const AVAILABILITY: SupplierAvailability[] = ["AVAILABLE", "UNAVAILABLE", "AVAILABLE_TO_ORDER", "NOT_FOUND", "AMBIGUOUS", "CHECK_FAILED"];
 
@@ -24,6 +24,14 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
   const [managedTabId, setManagedTabId] = useState<number | null>(null);
   const [tabBusy, setTabBusy] = useState(false);
   const [tabMessage, setTabMessage] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    listSupplierTabs().then(response => {
+      if (active && response.ok && response.tabs?.length) setManagedTabId(response.tabs[response.tabs.length - 1].tabId);
+    });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     let active = true;
