@@ -95,10 +95,13 @@ function inspectProductPage(expectedCode, manufacturerId) {
   );
   const offer = Array.isArray(product.offers) ? product.offers[0] : product.offers;
   const structuredAvailability = offer?.availability ?? meta('meta[property="product:availability"]');
-  const stockNodes = Array.from(document.querySelectorAll('[class*="stock" i],[id*="stock" i],[class*="avail" i],[id*="avail" i]'))
+  const stockNodes = Array.from(document.querySelectorAll('[class*="stock" i],[id*="stock" i],[class*="avail" i],[id*="avail" i],[itemprop="availability"]'))
     .filter(el => el.getClientRects().length && (el.innerText ?? el.textContent ?? "").trim())
-    .slice(0, 12).map(el => (el.innerText ?? el.textContent ?? "").replace(/\s+/g, " ").trim()).filter(Boolean);
-  const wording = [...new Set([String(structuredAvailability ?? ""), ...stockNodes])].filter(Boolean).join(" | ").slice(0, 700);
+    .slice(0, 16).map(el => (el.innerText ?? el.textContent ?? "").replace(/\\s+/g, " ").trim()).filter(Boolean);
+  // Some templates render the stock badge without a stock/availability class.
+  // Capture a recognised visible status phrase only after SKU verification.
+  const availabilityPhrase = bodyText.match(/\\b(?:in stock|out of stock|sold out|available to order|available now|pre[ -]?order|back[ -]?order|temporarily unavailable|currently unavailable|not in stock)\\b/i)?.[0] ?? "";
+  const wording = [...new Set([String(structuredAvailability ?? ""), ...stockNodes, availabilityPhrase])].filter(Boolean).join(" | ").slice(0, 700);
   return {
     pageTitle: document.title, url: location.href,
     productName: String(product.name ?? meta('meta[property="og:title"]') ?? document.querySelector("h1")?.textContent ?? "").trim().slice(0, 240),
