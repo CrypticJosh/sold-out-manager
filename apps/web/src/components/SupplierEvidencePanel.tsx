@@ -39,10 +39,14 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
 
   useEffect(() => {
     let active = true;
-    listSupplierEvidence(job.id).then(items => { if (active) setEvidence(items.sort((a,b) => b.recordedAt.localeCompare(a.recordedAt))); })
-      .catch(reason => { if (active) setError(reason instanceof Error ? reason.message : "Could not load supplier evidence."); });
-    return () => { active = false; };
+    const refresh = () => listSupplierEvidence(job.id).then(items => { if (active) setEvidence(items.sort((a,b) => b.recordedAt.localeCompare(a.recordedAt))); });
+    refresh();
+    const handleEvidenceUpdated = () => { void refresh(); };
+    window.addEventListener("som-supplier-evidence-updated", handleEvidenceUpdated);
+    return () => { active = false; window.removeEventListener("som-supplier-evidence-updated", handleEvidenceUpdated); };
   }, [job.id]);
+
+
 
   useEffect(() => { setMatchedCode(getSupplierProductCode(sku, rule, supplierId)); setCodeVerified(false); }, [sku, supplierId, rule]);
   useEffect(() => {
@@ -206,7 +210,7 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
     <div className="evidence-ledger-list">
       <div className="evidence-ledger-subheading"><strong>Records for {sku}</strong><span>{productEvidence.length} found</span></div>
       {productEvidence.length ? productEvidence.map(item => <article className="evidence-ledger-row" key={item.id}>
-        <div className="evidence-ledger-main"><strong>{item.result.supplierName}</strong><span className={"evidence-status evidence-" + item.result.availability.toLowerCase()}>{item.result.availability.replaceAll("_"," ")}</span><small>{item.result.rawAvailability} · Code: {item.result.matchedCode || "Not confirmed"}</small><small>{new Date(item.recordedAt).toLocaleString()} · {item.recordedBy === "BROWSER_EXTENSION" ? "Browser extension" : "Manual record"}</small>
+        <div className="evidence-ledger-main"><strong>{item.result.supplierName}</strong><span className={"evidence-status evidence-" + item.result.availability.toLowerCase()}>{item.result.availability.replaceAll("_"," ")}</span><small>{item.result.rawAvailability} · Code: {item.result.matchedCode || "Not confirmed"}</small><small>{new Date(item.recordedAt).toLocaleString()} · {item.recordedBy === "BROWSER_EXTENSION" ? "Browser extension" : item.recordedBy === "STOCK_LIST" ? "Stock list" : "Manual record"}</small>
           {item.result.productUrl && <a href={item.result.productUrl} target="_blank" rel="noreferrer">Open supplier product</a>}
         </div>
         <button className="job-delete-button" type="button" onClick={() => removeEvidence(item)} aria-label="Delete evidence record" title="Delete evidence"><span aria-hidden="true">×</span></button>
