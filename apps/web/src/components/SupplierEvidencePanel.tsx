@@ -16,7 +16,7 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
   const [supplierId, setSupplierId] = useState(rule?.supplierSteps[0]?.id ?? "");
   const [matchedCode, setMatchedCode] = useState(products[0]?.sku ?? "");
   const [codeVerified, setCodeVerified] = useState(false);
-  const [availability, setAvailability] = useState<SupplierAvailability>("AVAILABLE");
+  const [availability, setAvailability] = useState<SupplierAvailability>("AMBIGUOUS");
   const [rawAvailability, setRawAvailability] = useState("");
   const [productUrl, setProductUrl] = useState("");
   const [error, setError] = useState("");
