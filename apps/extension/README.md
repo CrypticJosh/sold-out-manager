@@ -36,8 +36,14 @@ Every extension code change must bump the version before merge. Keep the version
 Supplier URLs must be complete HTTPS URLs. The extension does not guess supplier URLs, store credentials, or bypass supplier access controls. Gaugemaster inspection reads the visible page only when the operator requests it; detected codes and stock wording must be verified manually.
 
 
+## Version 0.6.3
+
+- Gaugemaster exact-match lookup now retries when the content script has not responded yet, as well as when Magento has not rendered product cards. This covers the race between page loading and `document_idle` content-script injection.
+- Explicit outcomes such as ambiguous matches still stop retries immediately. Only one unambiguous exact match can be opened.
+- Technical no-response outcomes remain manual-review states; no stock classification or evidence is saved automatically.
+
 ## Version 0.6.2
 
-- Gaugemaster exact-match lookup now retries transient empty results while Magento finishes rendering its product cards.
+- Gaugemaster exact-match lookup retries transient empty results while Magento finishes rendering its product cards.
 - The web app automatically runs exact-match resolution after opening a Gaugemaster search and opens only one unambiguous exact match.
 - Ambiguous and missing matches remain manual-review outcomes; no stock classification or evidence is saved automatically.
