@@ -1,12 +1,28 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, ArrowDownToLine, FileSpreadsheet, Trash2, Upload, CheckCircle2 } from "lucide-react";
 import type { ReviewJob } from "@sold-out-manager/shared";
-import { getManufacturerRule } from "../lib/manufacturers";
+import { getManufacturerRule, getSupplierProductCode } from "../lib/manufacturers";
 import { parseCsv } from "../lib/productImport";
+import { readXls } from "xls-reader";
 import { deleteJobFile, listJobFiles, saveJobFile, type StoredJobFile } from "../lib/jobStore";
-import { matchProductsToStockList, type StockListMatch } from "../lib/stockListMatch";
+import { matchProductRowsToStockList, type StockListMatch } from "../lib/stockListMatch";
 
-type CsvPreview = { headers: string[]; sample: string[][]; rows: number };
+type SheetPreview = { sheetName: string; headers: string[]; sample: string[][]; rows: number };
+
+async function readStockListRows(blob: Blob, format: "CSV" | "XLS"): Promise<{ sheetName: string; rows: string[][] }> {
+  if (format === "CSV") return { sheetName: "CSV", rows: parseCsv(await blob.text()) };
+  const workbook = readXls(new Uint8Array(await blob.arrayBuffer()));
+  const sheet = workbook.sheets[0];
+  if (!sheet) throw new Error("The XLS workbook does not contain a readable worksheet.");
+  return { sheetName: sheet.name, rows: sheet.rows.map(row => Array.from(row, value => value == null ? "" : String(value))) };
+}
+
+function createPreview(sheetName: string, rows: string[][]): SheetPreview {
+  if (rows.length < 2) throw new Error("The stock list must contain a header row and at least one data row.");
+  const headers = rows[0].map((value, i) => (i === 0 ? value.replace(/^\\uFEFF/, "") : value).trim());
+  if (headers.some(value => !value) || new Set(headers).size !== headers.length) throw new Error("The stock list contains blank or duplicate column headings.");
+  return { sheetName, headers, sample: rows.slice(1, 4), rows: rows.length - 1 };
+}
 function exportMatchEvidence(file: StoredJobFile, matches: StockListMatch[], manufacturer: string) {
   const headers = ["Manufacturer", "Supplier stock list", "Source file", "Uploaded at", "SKU", "Result", "Quantity", "Explanation"];
   const quote = (value: unknown) => '"' + String(value ?? "").replace(/"/g, '""') + '"';
@@ -26,7 +42,7 @@ function exportMatchEvidence(file: StoredJobFile, matches: StockListMatch[], man
 export function StockListUploads({ jobs }: { jobs: ReviewJob[] }) {
   const [jobId, setJobId] = useState("");
   const [files, setFiles] = useState<StoredJobFile[]>([]);
-  const [previews, setPreviews] = useState<Record<string, CsvPreview>>({});
+  const [previews, setPreviews] = useState<Record<string, SheetPreview>>({});
   const [matchResults, setMatchResults] = useState<Record<string, StockListMatch[]>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -53,12 +69,11 @@ export function StockListUploads({ jobs }: { jobs: ReviewJob[] }) {
       if (!active) return;
       setFiles(loaded);
       setJobFileSummaries(current => ({ ...current, [job.id]: loaded }));
-      const entries = await Promise.all(loaded.filter(file => file.format === "CSV").map(async file => {
+      const entries = await Promise.all(loaded.map(async file => {
         try {
-          const rows = parseCsv(await file.blob.text());
-          const headers = (rows[0] ?? []).map((value, i) => (i === 0 ? value.replace(/^\uFEFF/, "") : value).trim());
-          return [file.id, { headers, sample: rows.slice(1, 4), rows: Math.max(0, rows.length - 1) }] as const;
-        } catch { return [file.id, { headers: [], sample: [], rows: 0 }] as const; }
+          const parsed = await readStockListRows(file.blob, file.format);
+          return [file.id, createPreview(parsed.sheetName, parsed.rows)] as const;
+        } catch { return [file.id, { sheetName: file.format, headers: [], sample: [], rows: 0 }] as const; }
       }));
       if (active) setPreviews(Object.fromEntries(entries));
     }).catch(reason => setError(reason instanceof Error ? reason.message : "Could not load uploaded files."));
@@ -69,13 +84,15 @@ export function StockListUploads({ jobs }: { jobs: ReviewJob[] }) {
     let active = true;
     async function calculateMatches() {
       if (!job?.productRows?.length) { setMatchResults({}); return; }
-      const mapped = currentFiles.filter(file => file.format === "CSV" && file.validationStatus === "MAPPED" && !!file.codeColumn);
+      const mapped = currentFiles.filter(file => file.validationStatus === "MAPPED" && !!file.codeColumn);
       const results = await Promise.all(mapped.map(async file => {
         try {
-          const matches = matchProductsToStockList(await file.blob.text(), job.productRows ?? [], {
+          const parsed = await readStockListRows(file.blob, file.format);
+          const matches = matchProductRowsToStockList(parsed.rows, job.productRows ?? [], {
             codeColumn: file.codeColumn!,
             quantityColumn: file.quantityColumn,
-            positiveQuantityUsesFallback: job.manufacturerId === "scalextric" && file.requirementId === "hornby-stock-list"
+            positiveQuantityUsesFallback: job.manufacturerId === "scalextric" && file.requirementId === "hornby-stock-list",
+            getProductCode: sku => getSupplierProductCode(sku, rule, file.requirementId)
           });
           return [file.id, matches] as const;
         } catch (reason) {
@@ -94,27 +111,22 @@ export function StockListUploads({ jobs }: { jobs: ReviewJob[] }) {
     if (file.name.split(".").pop()?.toLowerCase() !== format.toLowerCase()) { setError(`This upload requires a ${format} file.`); return; }
     if (!file.size) { setError("The selected file is empty."); return; }
     if (file.size > 25 * 1024 * 1024) { setError("Stock-list files must be 25 MB or smaller."); return; }
-    let preview: CsvPreview | undefined;
-    if (format === "CSV") {
-      try {
-        const rows = parseCsv(await file.text());
-        if (rows.length < 2) throw new Error("The CSV must contain a header row and at least one data row.");
-        const headers = rows[0].map((value, i) => (i === 0 ? value.replace(/^\uFEFF/, "") : value).trim());
-        if (headers.some(value => !value) || new Set(headers).size !== headers.length) throw new Error("The CSV contains blank or duplicate column headings.");
-        preview = { headers, sample: rows.slice(1, 4), rows: rows.length - 1 };
-      } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not read this CSV."); return; }
-    }
+    let preview: SheetPreview;
+    try {
+      const parsed = await readStockListRows(file, format);
+      preview = createPreview(parsed.sheetName, parsed.rows);
+    } catch (reason) { setError(reason instanceof Error ? reason.message : `Could not read this ${format} workbook.`); return; }
     setBusy(true);
     try {
       const stored: StoredJobFile = {
         id: `${job.id}:${requirementId}`, jobId: job.id, requirementId, fileName: file.name,
         format, size: file.size, uploadedAt: new Date().toISOString(), blob: file,
-        validationStatus: "AWAITING_VALIDATION", headers: preview?.headers
+        validationStatus: "AWAITING_VALIDATION", headers: preview.headers
       };
       await saveJobFile(stored);
       setFiles(current => [...current.filter(item => item.id !== stored.id), stored]);
       setJobFileSummaries(current => ({ ...current, [job.id]: [...(current[job.id] ?? []).filter(item => item.id !== stored.id), stored] }));
-      if (preview) setPreviews(current => ({ ...current, [stored.id]: preview! }));
+      setPreviews(current => ({ ...current, [stored.id]: preview }));
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not save the file."); }
     finally { setBusy(false); }
   }
@@ -163,8 +175,8 @@ export function StockListUploads({ jobs }: { jobs: ReviewJob[] }) {
           <div className="stock-requirement-info"><strong>{requirement.label}</strong><span>{requirement.format} · {requirement.required ? "Required" : "Optional"}</span><small>{requirement.validationNote}</small></div>
           {uploaded ? <div className="stock-upload-detail">
             <div className="stock-file"><FileSpreadsheet size={17}/><div><strong>{uploaded.fileName}</strong><small>{(uploaded.size / 1024).toFixed(1)} KB · {uploaded.validationStatus === "MAPPED" ? "Columns mapped" : "Mapping required"}</small></div><button className="quiet-button" onClick={() => removeFile(uploaded)} aria-label={`Remove ${uploaded.fileName}`}><Trash2 size={14}/></button></div>
-            {uploaded.format === "CSV" && preview && <div className="stock-mapping">
-              <div className="stock-preview-summary">{preview.rows.toLocaleString()} data rows · {preview.headers.length} columns detected</div>
+            {preview && <div className="stock-mapping">
+              <div className="stock-preview-summary">{preview.sheetName} · {preview.rows.toLocaleString()} data rows · {preview.headers.length} columns detected</div>
               <label>Product code / SKU column<select value={uploaded.codeColumn ?? ""} onChange={event => void updateMapping(uploaded, "codeColumn", event.target.value)}><option value="">Select column…</option>{preview.headers.map(header => <option key={header} value={header}>{header}</option>)}</select></label>
               {requirement.requiresQuantityColumn && <label>Quantity column<select value={uploaded.quantityColumn ?? ""} onChange={event => void updateMapping(uploaded, "quantityColumn", event.target.value)}><option value="">Select column…</option>{preview.headers.map(header => <option key={header} value={header}>{header}</option>)}</select></label>}
               {preview.sample.length > 0 && <div className="stock-sample"><strong>Sample rows</strong>{preview.sample.map((row, index) => <div key={index}>{row.map((value, i) => <span key={i}><b>{preview.headers[i] || `Column ${i+1}`}:</b> {value || "—"}</span>)}</div>)}</div>}
@@ -181,7 +193,6 @@ export function StockListUploads({ jobs }: { jobs: ReviewJob[] }) {
                 <p className="stock-match-note">NOT FOUND is not proof of unavailability. CHECK FALLBACK means continue to the configured supplier website. No supplier checks or Shopify changes are triggered.</p>
               </div>}
             </div>}
-            {uploaded.format === "XLS" && <div className="import-hint">Legacy Excel workbook retained. XLS parsing and column mapping remain pending a real Oxford Diecast sample.</div>}
           </div> : <label className="upload-button stock-file-picker"><Upload size={15}/>{busy ? "Saving…" : `Choose ${requirement.format} file`}<input type="file" accept={requirement.format === "CSV" ? ".csv,text/csv" : ".xls,application/vnd.ms-excel"} disabled={busy} onChange={event => { void handleUpload(requirement.id, requirement.format, event.target.files?.[0]); event.target.value = ""; }}/></label>}
         </div>;
       })}
