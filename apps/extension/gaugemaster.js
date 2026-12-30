@@ -135,7 +135,13 @@ function resolveExactSearchResult(expectedCode) {
   // could climb into a page-wide wrapper containing the SKU and then collect
   // every visible navigation link (Home, Compare Products, category links).
   // That produced false AMBIGUOUS_MATCH outcomes unrelated to products.
-  const cards = new Set(document.querySelectorAll(cardSelector));
+  // Apply the agreed availability cutoff: only the first 10 visible product
+  // cards on the supplier's first results page count. Do not crawl later cards
+  // or paginate; absence from this bounded result set is handled by the batch
+  // workflow as unavailable, while technical/page failures remain failures.
+  const cards = Array.from(new Set(document.querySelectorAll(cardSelector)))
+    .filter(card => card.getClientRects().length > 0)
+    .slice(0, 10);
   for (const card of cards) {
     if (card.getClientRects().length === 0) continue;
     const cardText = [
@@ -155,7 +161,9 @@ function resolveExactSearchResult(expectedCode) {
     expectedCode: String(expectedCode ?? ""),
     status: found.length === 1 ? "EXACT_MATCH" : found.length === 0 ? "NO_EXACT_MATCH" : "AMBIGUOUS_MATCH",
     matches: found.slice(0, 8),
-    note: "Only visible Magento product-card links are considered. Navigation, category, comparison and search links are excluded; the exact supplier code must appear in the matching product card or its explicit SKU attribute."
+    scannedResults: cards.length,
+    resultLimit: 10,
+    note: "Only the first 10 visible Magento product cards are checked. Navigation, category, comparison and search links are excluded; the exact supplier code must appear in the matching product card or its explicit SKU attribute. No exact match within these 10 results is treated as unavailable by the batch workflow."
   };
 }
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
