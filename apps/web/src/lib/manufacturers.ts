@@ -78,7 +78,7 @@ export const INITIAL_MANUFACTURER_RULES: ManufacturerRule[] = [
     notes: ["Dapol stock list is normally updated monthly or every couple of months.", "Collapse a duplicated LHT- prefix to one; retain the single prefix in the supplier-facing code."]
   },
   {
-    id: "dapol", name: "Dapol", pilotOrder: 11,
+    id: "dapol", name: "Dapol", pilotOrder: 12,
     supplierSteps: [
       { id: "gaugemaster", name: "Gaugemaster", method: "LIVE_SITE" },
       { id: "dapol-stock-list", name: "Dapol stock list", method: "STOCK_LIST", note: "Use the latest available list; #D indicates discontinued." }
@@ -140,8 +140,15 @@ export const INITIAL_MANUFACTURER_RULES: ManufacturerRule[] = [
     id: "cavalex-models", name: "Cavalex Models", pilotOrder: 8,
     supplierSteps: [{ id: "when-its-gone", name: "When it's gone, it's gone", method: "WHEN_ITS_GONE" }],
     stockLists: [], recommendation: markUnavailableWhenGone, requireExactCode: true,
+    notes: ["No alternative supplier checks. Confirmed unavailable means recommend unavailable/NLA; never auto-archive."]
+  },
+  {
+    id: "accurascale", name: "Accurascale", pilotOrder: 11,
+    supplierSteps: [{ id: "accurascale-trade", name: "Accurascale Trade", method: "LIVE_SITE" }],
+    stockLists: [], recommendation: archiveWhenUnavailable, requireExactCode: true,
     skuPrefix: { prefix: "ACC-", mode: "REMOVE" },
-    notes: ["No alternative supplier checks. Confirmed unavailable means recommend unavailable/NLA; never auto-archive.", "Remove the first ACC- from duplicated ACC-ACC product SKUs, leaving the ACC product-code prefix."]
+    specialHandling: ["Accurascale product codes can differ from Shopify SKUs; title/running-number fallback is a manual review only until exact matching rules are confirmed."],
+    notes: ["Remove the first ACC- from duplicated ACC-ACC… SKUs, leaving the ACC product-code prefix."]
   },
   {
     id: "revolution-trains", name: "Revolution Trains", pilotOrder: 9,
