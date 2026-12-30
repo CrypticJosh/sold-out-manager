@@ -57,6 +57,8 @@ function App() {
   const [storageError, setStorageError] = useState("");
   const [connectorConnected, setConnectorConnected] = useState(false);
   const [savedJobs, setSavedJobs] = useState<ReviewJob[]>([]);
+  const [savedJobQuery, setSavedJobQuery] = useState("");
+  const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [selectedManufacturerId, setSelectedManufacturerId] = useState(INITIAL_MANUFACTURER_RULES[0].id);
   const [selectedVendorForJob, setSelectedVendorForJob] = useState("");
   const [jobError, setJobError] = useState("");
@@ -180,6 +182,8 @@ function App() {
   }, [result, filter, vendor, query]);
   const pageCount = Math.max(1, Math.ceil(filteredRows.length / pageSize));
   const visibleRows = filteredRows.slice(page * pageSize, (page + 1) * pageSize);
+  const visibleSavedJobs = savedJobs.filter(job => `${job.manufacturer} ${job.status} ${job.currentStep ?? ""}`.toLowerCase().includes(savedJobQuery.trim().toLowerCase()));
+  const selectedSavedJob = savedJobs.find(job => job.id === selectedJobId) ?? null;
 
   return <div className="app-shell">
     <aside className="sidebar">
@@ -189,6 +193,7 @@ function App() {
         <a className="nav-item active" href="#overview"><Activity size={17} />Overview</a>
         <a className="nav-item" href="#products"><Boxes size={17} />Products{result && <span className="nav-count">{result.counts.ELIGIBLE}</span>}</a>
         <a className="nav-item" href="#workflow"><Workflow size={17} />Workflow</a>
+        <a className="nav-item" href="#saved-jobs"><Boxes size={17} />Saved jobs</a>
       </nav>
       <div className="sidebar-bottom">
         <div className="connection" title={connectorConnected ? "The browser extension handshake succeeded." : "Install or enable the Sold Out Manager Connector extension to enable browser integration."}><span className="status-dot" />{connectorConnected ? "Browser connector connected" : "Browser connector not detected"}</div>
@@ -259,7 +264,7 @@ function App() {
               </div>
             </div>
             {jobError && <div className="import-error"><AlertTriangle size={16}/>{jobError}</div>}
-            {savedJobs.length > 0 && <div className="saved-jobs"><div className="eyebrow">SAVED JOBS IN THIS BROWSER</div>{savedJobs.slice(0, 8).map(job => <div className="saved-job-row" key={job.id}><div><strong>{job.manufacturer}</strong><small>{job.totalProducts.toLocaleString()} products · {job.currentStep ?? "Draft setup"}</small></div><span className="step-label">{job.status}</span><time>{new Date(job.updatedAt).toLocaleString()}</time><button className="job-delete-button" type="button" aria-label={`Delete ${job.manufacturer} saved job`} title="Delete saved job and its uploaded files" onClick={() => handleDeleteJob(job)}><Trash2 size={15}/></button></div>)}</div>}
+            
           </section>
           <StockListUploads jobs={savedJobs} />
           <section className="content-grid">
@@ -294,6 +299,42 @@ function App() {
             <div className="status-note">Bargain-tagged and -PO pre-owned products are excluded. No Shopify changes are made.</div>
           </article>
         </section>}
+        <section className="panel saved-job-library" id="saved-jobs">
+          <div className="panel-title-row"><div><div className="eyebrow">LOCAL WORKSPACE</div><h2>Saved manufacturer jobs</h2></div><span className="step-label">{savedJobs.length} SAVED</span></div>
+          <p className="panel-copy">Saved job snapshots remain available in this browser, even when the current Shopify import is cleared. Opening a job shows its captured product list; it does not run supplier checks.</p>
+          <div className="saved-job-library-controls">
+            <div className="search-box"><Search size={15}/><input aria-label="Search saved jobs" placeholder="Search manufacturer, status or step" value={savedJobQuery} onChange={event => setSavedJobQuery(event.target.value)}/></div>
+          </div>
+          {visibleSavedJobs.length ? <div className="saved-job-library-list">{visibleSavedJobs.map(job => <div className={"saved-job-library-row" + (selectedJobId === job.id ? " selected" : "")} key={job.id}>
+            <button className="saved-job-open" type="button" onClick={() => setSelectedJobId(current => current === job.id ? null : job.id)} aria-expanded={selectedJobId === job.id}>
+              <span><strong>{job.manufacturer}</strong><small>{job.totalProducts.toLocaleString()} products · Updated {new Date(job.updatedAt).toLocaleString()}</small></span>
+              <span className="step-label">{job.status}</span><span className="saved-job-chevron">{selectedJobId === job.id ? "Hide details" : "View details"}</span>
+            </button>
+            <button className="job-delete-button" type="button" aria-label={`Delete ${job.manufacturer} saved job`} title="Delete saved job and its uploaded files" onClick={() => handleDeleteJob(job)}><Trash2 size={15}/></button>
+          </div>)}</div> : <p className="empty-state">{savedJobs.length ? "No saved jobs match this search." : "No saved jobs yet. Create a manufacturer job after importing your Shopify export."}</p>}
+          {selectedSavedJob && <div className="saved-job-detail">
+            <div className="saved-job-detail-heading"><div><div className="eyebrow">JOB SNAPSHOT</div><h3>{selectedSavedJob.manufacturer}</h3><p>{selectedSavedJob.totalProducts.toLocaleString()} captured products · {selectedSavedJob.status} · Created {new Date(selectedSavedJob.createdAt).toLocaleString()}</p></div>
+              <button className="quiet-button" disabled={!selectedSavedJob.productRows?.length} onClick={() => {
+                const headers = ["Source Row","SKU","Vendor","Tags","Warehouse","Shop","Station"];
+                const quote = (value: unknown) => '"' + String(value ?? "").replace(/"/g, '""') + '"';
+                const rows = selectedSavedJob.productRows ?? [];
+                const lines = [headers.map(quote).join(","), ...rows.map(row => [row.rowNumber,row.sku,row.vendor,row.tags.join("; "),row.warehouse,row.shop,row.station].map(quote).join(","))];
+                const blob = new Blob(["\uFEFF" + lines.join("\r\n")], {type:"text/csv;charset=utf-8"});
+                const url = URL.createObjectURL(blob); const anchor = document.createElement("a");
+                anchor.href = url; anchor.download = `sold-out-manager-${selectedSavedJob.manufacturer.toLowerCase().replace(/[^a-z0-9]+/g,"-")}-snapshot.csv`;
+                anchor.click(); URL.revokeObjectURL(url);
+              }}><ArrowDownToLine size={14}/>Export product snapshot</button>
+            </div>
+            {selectedSavedJob.currentStep && <p className="saved-job-step">Current step: {selectedSavedJob.currentStep}</p>}
+            {selectedSavedJob.lastError && <div className="import-error"><AlertTriangle size={15}/>{selectedSavedJob.lastError}</div>}
+            <div className="saved-job-product-table-wrap"><table className="product-table saved-job-product-table"><thead><tr><th>CSV row</th><th>SKU</th><th>Warehouse</th><th>Shop</th><th>Station</th><th>Tags</th></tr></thead><tbody>
+              {(selectedSavedJob.productRows ?? []).slice(0,100).map((row,index) => <tr key={row.rowNumber + ":" + index}><td>{row.rowNumber}</td><td className="sku-cell">{row.sku || "—"}</td><td>{formatQuantity(row.warehouse)}</td><td>{formatQuantity(row.shop)}</td><td>{formatQuantity(row.station)}</td><td>{row.tags.join(", ") || "—"}</td></tr>)}
+              {!selectedSavedJob.productRows?.length && <tr><td colSpan={6} className="empty-table">This saved job has no product snapshot.</td></tr>}
+            </tbody></table></div>
+            {(selectedSavedJob.productRows?.length ?? 0) > 100 && <p className="import-hint">Showing the first 100 products. Export the CSV to access the complete {selectedSavedJob.productRows?.length.toLocaleString()}-product snapshot.</p>}
+            <p className="import-hint">This is the product data captured when the job was created, not a live supplier availability result.</p>
+          </div>}
+        </section>
         {resetDialogOpen && <div className="reset-overlay" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !resetting) setResetDialogOpen(false); }}>
           <section className="reset-dialog" role="dialog" aria-modal="true" aria-labelledby="reset-dialog-title" aria-describedby="reset-dialog-description">
             <div className="reset-dialog-heading"><span className="reset-warning-icon"><AlertTriangle size={21}/></span><div><div className="eyebrow">DESTRUCTIVE ACTION</div><h2 id="reset-dialog-title">Reset local workspace?</h2></div></div>

@@ -298,3 +298,31 @@ h2 { font-size:18px; }
 .danger-button:hover:not(:disabled) { background:#b94a40; }
 .danger-button:disabled,.reset-trigger:disabled { opacity:.6; cursor:wait; }
 @media(max-width:650px) { .reset-trigger { width:35px; justify-content:center; padding:0; font-size:0; } .reset-dialog { padding:20px; } .reset-dialog-actions { flex-direction:column-reverse; } .reset-dialog-actions button { width:100%; } }
+
+
+/* Saved job library: searchable, persistent job snapshots and exports. */
+.saved-job-library { margin-top:18px; }
+.saved-job-library-controls { display:flex; gap:10px; margin:4px 0 12px; }
+.saved-job-library-controls .search-box { max-width:520px; min-height:38px; }
+.saved-job-library-list { border-top:1px solid var(--border); }
+.saved-job-library-row { display:flex; align-items:center; gap:8px; border-bottom:1px solid var(--border); padding:5px 0; }
+.saved-job-open { display:flex; align-items:center; gap:14px; flex:1; min-width:0; padding:9px 8px; border:0; border-radius:6px; color:var(--text); background:transparent; text-align:left; cursor:pointer; }
+.saved-job-open:hover,.saved-job-library-row.selected .saved-job-open { background:var(--surface-2); }
+.saved-job-open>span:first-child { display:flex; flex-direction:column; gap:4px; min-width:0; flex:1; }
+.saved-job-open strong { font-size:12px; }
+.saved-job-open small { color:var(--muted); font-size:10px; }
+.saved-job-chevron { color:var(--accent); font-size:10px; white-space:nowrap; }
+.saved-job-detail { margin-top:16px; padding:17px; border:1px solid var(--border); border-radius:8px; background:var(--surface-2); }
+.saved-job-detail-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:15px; }
+.saved-job-detail-heading h3 { margin:6px 0 4px; font:700 16px "Manrope",sans-serif; }
+.saved-job-detail-heading p,.saved-job-step { color:var(--muted); font-size:10px; margin:0; }
+.saved-job-step { margin-top:13px; }
+.saved-job-product-table-wrap { overflow:auto; max-height:420px; margin-top:14px; border:1px solid var(--border); border-radius:6px; }
+.saved-job-product-table { min-width:650px; }
+.saved-job-product-table th { position:sticky; top:0; z-index:1; }
+.job-delete-button:disabled,.quiet-button:disabled { opacity:.45; cursor:not-allowed; }
+@media (max-width:650px) {
+  .saved-job-detail-heading { flex-direction:column; }
+  .saved-job-open { align-items:flex-start; flex-wrap:wrap; }
+  .saved-job-chevron { margin-left:auto; }
+}
