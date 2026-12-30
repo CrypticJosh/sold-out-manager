@@ -274,4 +274,21 @@ h2 { font-size:18px; }
 .match-check_fallback { color: var(--warning, #e6b65c); }
 .match-not_found, .match-manual_review { color: var(--text-secondary, #aab2c0); }
 .stock-match-note { margin: 10px 0 0; color: var(--text-secondary, #aab2c0); font-size: 12px; line-height: 1.5; }
-\n\n/* Local workspace reset */\n.top-actions { gap: 12px; }\n.reset-trigger { display:inline-flex; align-items:center; gap:7px; min-height:34px; padding:0 11px; border:1px solid var(--border); border-radius:7px; background:var(--surface-2); color:var(--muted); font:inherit; font-size:12px; font-weight:600; cursor:pointer; }\n.reset-trigger:hover { border-color:#a75b50; color:#e49a8d; }\n.reset-overlay { position:fixed; inset:0; z-index:1000; display:grid; place-items:center; padding:20px; background:rgba(4,7,12,.72); backdrop-filter:blur(3px); }\n.reset-dialog { width:min(100%,490px); padding:25px; border:1px solid var(--border); border-radius:12px; background:var(--surface); color:var(--text); box-shadow:0 24px 80px rgba(0,0,0,.4); }\n.reset-dialog-heading { display:flex; align-items:center; gap:13px; }\n.reset-warning-icon { width:42px; height:42px; display:grid; place-items:center; flex:0 0 auto; border-radius:9px; color:#e49a8d; background:rgba(180,75,60,.14); }\n.reset-dialog h2 { margin-top:4px; font-size:20px; }\n.reset-dialog>p { margin:19px 0 0; color:var(--muted); font-size:14px; line-height:1.65; }\n.reset-dialog .reset-retain-note { margin-top:11px; padding:11px 12px; border:1px solid var(--border); border-radius:7px; background:var(--surface-2); font-size:12px; }\n.reset-dialog-actions { display:flex; justify-content:flex-end; gap:9px; margin-top:23px; }\n.danger-button { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:37px; padding:0 13px; border:1px solid #a94f45; border-radius:7px; background:#a33f36; color:white; font:inherit; font-size:13px; font-weight:650; cursor:pointer; }\n.danger-button:hover:not(:disabled) { background:#b94a40; }\n.danger-button:disabled,.reset-trigger:disabled { opacity:.6; cursor:wait; }\n@media(max-width:650px) { .reset-trigger { width:35px; justify-content:center; padding:0; font-size:0; } .reset-dialog { padding:20px; } .reset-dialog-actions { flex-direction:column-reverse; } .reset-dialog-actions button { width:100%; } }\n
+
+
+/* Local workspace reset */
+.top-actions { gap: 12px; }
+.reset-trigger { display:inline-flex; align-items:center; gap:7px; min-height:34px; padding:0 11px; border:1px solid var(--border); border-radius:7px; background:var(--surface-2); color:var(--muted); font:inherit; font-size:12px; font-weight:600; cursor:pointer; }
+.reset-trigger:hover { border-color:#a75b50; color:#e49a8d; }
+.reset-overlay { position:fixed; inset:0; z-index:1000; display:grid; place-items:center; padding:20px; background:rgba(4,7,12,.72); backdrop-filter:blur(3px); }
+.reset-dialog { width:min(100%,490px); padding:25px; border:1px solid var(--border); border-radius:12px; background:var(--surface); color:var(--text); box-shadow:0 24px 80px rgba(0,0,0,.4); }
+.reset-dialog-heading { display:flex; align-items:center; gap:13px; }
+.reset-warning-icon { width:42px; height:42px; display:grid; place-items:center; flex:0 0 auto; border-radius:9px; color:#e49a8d; background:rgba(180,75,60,.14); }
+.reset-dialog h2 { margin-top:4px; font-size:20px; }
+.reset-dialog>p { margin:19px 0 0; color:var(--muted); font-size:14px; line-height:1.65; }
+.reset-dialog .reset-retain-note { margin-top:11px; padding:11px 12px; border:1px solid var(--border); border-radius:7px; background:var(--surface-2); font-size:12px; }
+.reset-dialog-actions { display:flex; justify-content:flex-end; gap:9px; margin-top:23px; }
+.danger-button { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:37px; padding:0 13px; border:1px solid #a94f45; border-radius:7px; background:#a33f36; color:white; font:inherit; font-size:13px; font-weight:650; cursor:pointer; }
+.danger-button:hover:not(:disabled) { background:#b94a40; }
+.danger-button:disabled,.reset-trigger:disabled { opacity:.6; cursor:wait; }
+@media(max-width:650px) { .reset-trigger { width:35px; justify-content:center; padding:0; font-size:0; } .reset-dialog { padding:20px; } .reset-dialog-actions { flex-direction:column-reverse; } .reset-dialog-actions button { width:100%; } }
