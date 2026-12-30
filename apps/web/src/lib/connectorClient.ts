@@ -4,6 +4,7 @@ type ConnectorResponse = {
   url?: string;
   error?: string | null;
   tabs?: Array<{ tabId: number; url: string; title: string }>;
+  inspection?: { pageTitle: string; url: string; productName: string; codeCandidates: string[]; availabilityText: string; structuredProductFound: boolean; note: string };
 };
 
 function sendConnectorCommand(type: string, payload: Record<string, unknown> = {}, timeoutMs = 10000): Promise<ConnectorResponse> {
@@ -62,4 +63,8 @@ export function activateSupplierTab(tabId: number): Promise<ConnectorResponse> {
 
 export function closeSupplierTab(tabId: number): Promise<ConnectorResponse> {
   return sendConnectorCommand("SOM_CLOSE_SUPPLIER_TAB", { tabId });
+}
+
+export function inspectGaugemasterTab(tabId?: number): Promise<ConnectorResponse> {
+  return sendConnectorCommand("SOM_INSPECT_GAUGEMASTER_TAB", tabId === undefined ? {} : { tabId });
 }
