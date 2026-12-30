@@ -54,7 +54,7 @@ export function GaugemasterBulkChecker({ job, onEvidenceSaved }: { job: ReviewJo
   }, [job.id]);
 
   async function runFrom(start: BatchCheckpoint) {
-    if (!rule || rule.supplierSteps[0]?.id !== "gaugemaster") return;
+    if (!rule || !rule.supplierSteps.some(step => step.id === "gaugemaster")) return;
     pauseRequested.current = false;
     setRunning(true); setError(""); setMessage("Batch running. Keep this workspace open; progress is saved after every product.");
     let current = start;
@@ -136,6 +136,7 @@ export function GaugemasterBulkChecker({ job, onEvidenceSaved }: { job: ReviewJo
       }
       current = { ...current, status, total: currentQueue.length, queueSkus: currentQueueSkus, tabId: tabId ?? null, updatedAt: new Date().toISOString() };
       await saveBatchCheckpoint(current); setCheckpoint(current);
+      window.dispatchEvent(new Event("som-supplier-evidence-updated"));
       setMessage(status === "COMPLETED"
         ? `Gaugemaster stage completed for ${currentQueue.length.toLocaleString()} products whose next configured step was Gaugemaster. Other products may be waiting for a stock list, another supplier, or manual review. The Gaugemaster tab has ${tabId === undefined ? "been closed" : "not been closed"}.${closeWarning}`
         : "Batch paused. Resume will continue from the next unchecked product.");
