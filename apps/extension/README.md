@@ -36,6 +36,12 @@ Every extension code change must bump the version before merge. Keep the version
 Supplier URLs must be complete HTTPS URLs. The extension does not guess supplier URLs, store credentials, or bypass supplier access controls. Gaugemaster inspection reads the visible page only when the operator requests it; detected codes and stock wording must be verified manually.
 
 
+## Version 0.6.5
+
+- Fixes over-escaped URL-validation regular expressions in the Gaugemaster content script. The malformed literals prevented the script from parsing, so the extension could report PAGE_UNAVAILABLE even when the supplier page contained an exact product result.
+- Supports the Magento/Hyvä product-card structure confirmed in the captured Gaugemaster Trade HTML: a `form.product-item` card with `a.product-item-photo` and `a.product-item-link` anchors, with the supplier code in the card's manufacturer text.
+- Adds a JavaScript syntax check for extension scripts to CI.
+
 ## Version 0.6.4
 
 - Gaugemaster result resolution is restricted to visible Magento product cards and recognised product links. Page-wide ancestors can no longer turn navigation links such as Home or Compare Products into false matches.
