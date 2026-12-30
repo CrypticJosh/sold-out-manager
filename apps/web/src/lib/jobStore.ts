@@ -16,7 +16,10 @@ export interface StoredJobFile {
   size: number;
   uploadedAt: string;
   blob: Blob;
-  validationStatus: "AWAITING_VALIDATION";
+  validationStatus: "AWAITING_VALIDATION" | "MAPPED";
+  headers?: string[];
+  codeColumn?: string;
+  quantityColumn?: string;
 }
 
 function openDatabase(): Promise<IDBDatabase> {
