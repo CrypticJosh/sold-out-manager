@@ -25,8 +25,14 @@ function exactCodeInText(value, expected) {
     return (!before || !/[A-Z0-9]/.test(before)) && (!after || !/[A-Z0-9]/.test(after));
   });
 }
-function exactCodeCandidateMatches(candidate, expected) {
-  return supplierCodeAliases(expected).includes(normaliseCode(candidate));
+function exactCodeCandidateMatches(candidate, expected, options = {}) {
+  const normalised = normaliseCode(candidate);
+  if (supplierCodeAliases(expected).includes(normalised)) return true;
+  // Gaugemaster's Kato product pages use an internal SKU with a leading "K"
+  // (for example K10-008A), while the manufacturer-facing code is 10-008A.
+  // Accept that one-character prefix only when the page itself identifies
+  // the product as Kato; do not apply it as a general fuzzy SKU rule.
+  return options.katoProduct === true && normalised === "K" + normaliseCode(expected);
 }
 function collectStructuredProducts() {
   const products = [];
@@ -58,7 +64,20 @@ function inspectProductPage(expectedCode) {
   if (labelled?.[1]) candidates.push(labelled[1]);
   const codeCandidates = [...new Set(candidates.map(value => value.trim()).filter(Boolean))].slice(0, 12);
   const expected = normaliseCode(expectedCode);
-  const exactCodeVerified = codeCandidates.some(value => exactCodeCandidateMatches(value, expected));
+  const brandValues = [
+    product.brand,
+    product.manufacturer,
+    product.brand?.name,
+    product.manufacturer?.name
+  ].filter(value => typeof value === "string").join(" ");
+  const katoProduct = /\\bkato\\b/i.test([
+    brandValues,
+    location.pathname,
+    document.querySelector('meta[property="og:brand"]')?.getAttribute("content") ?? ""
+  ].join(" "));
+  const exactCodeVerified = codeCandidates.some(value =>
+    exactCodeCandidateMatches(value, expected, { katoProduct })
+  );
   const offer = Array.isArray(product.offers) ? product.offers[0] : product.offers;
   const structuredAvailability = offer?.availability ?? meta('meta[property="product:availability"]');
   const stockNodes = Array.from(document.querySelectorAll('[class*="stock" i],[id*="stock" i],[class*="avail" i],[id*="avail" i]'))
@@ -69,7 +88,9 @@ function inspectProductPage(expectedCode) {
     pageTitle: document.title, url: location.href,
     productName: String(product.name ?? meta('meta[property="og:title"]') ?? document.querySelector("h1")?.textContent ?? "").trim().slice(0, 240),
     expectedCode: String(expectedCode ?? ""), codeCandidates,
-    exactCodeVerified, structuredProductFound: structured.length > 0,
+    exactCodeVerified, matchedByKatoSkuPrefix: katoProduct && codeCandidates.some(value =>
+      normaliseCode(value) === "K" + expected
+    ), structuredProductFound: structured.length > 0,
     availabilityText: wording,
     status: !exactCodeVerified ? "CODE_MISMATCH" : !wording ? "STOCK_UNCLEAR" : "EXACT_PRODUCT_INSPECTED",
     note: "Supplier wording is captured verbatim. The operator must interpret availability and explicitly save evidence."
