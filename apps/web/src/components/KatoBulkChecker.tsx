@@ -65,7 +65,13 @@ export function KatoBulkChecker({ job, onEvidenceSaved }: { job: ReviewJob; onEv
           const exact = inspection?.status === "EXACT_PRODUCT_INSPECTED" &&
             inspection.exactCodeVerified === true &&
             inspection.codeCandidates.some(candidate => isSupplierProductCodeMatch(candidate, expectedCode, rule, "gaugemaster"));
-          const availability = exact && raw ? classifyWording(raw) : lookup?.status === "PAGE_LOAD_FAILED" || lookup?.status === "PAGE_INSPECTION_FAILED" || lookup?.status === "PAGE_UNAVAILABLE" ? "CHECK_FAILED" : "AMBIGUOUS";
+          const availability = exact && raw
+            ? classifyWording(raw)
+            : lookup?.status === "NO_EXACT_MATCH"
+              ? "UNAVAILABLE"
+              : lookup?.status === "PAGE_LOAD_FAILED" || lookup?.status === "PAGE_INSPECTION_FAILED" || lookup?.status === "PAGE_UNAVAILABLE"
+                ? "CHECK_FAILED"
+                : "AMBIGUOUS";
           item = {
             id: `batch:${job.id}:${product.sku}`, jobId: job.id, recordedAt: new Date().toISOString(), recordedBy: "BROWSER_EXTENSION",
             result: {
@@ -73,7 +79,11 @@ export function KatoBulkChecker({ job, onEvidenceSaved }: { job: ReviewJob; onEv
               matchedCode: exact ? inspection?.codeCandidates.find(candidate => isSupplierProductCodeMatch(candidate, expectedCode, rule, "gaugemaster")) ?? null : null,
               availability, rawAvailability: raw || lookup?.note || response.error || "No verified stock wording was returned.",
               productUrl: inspection?.url ?? lookup?.productUrl ?? null, checkedAt: new Date().toISOString(),
-              detail: exact ? "Captured by the browser extension after exact product-code verification. Availability was classified from visible supplier wording; review ambiguous wording before acting." : "Automated check could not verify an exact product and stock result. No stock conclusion has been made."
+              detail: exact
+                ? "Captured by the browser extension after exact product-code verification. Availability was classified from visible supplier wording; review ambiguous wording before acting."
+                : lookup?.status === "NO_EXACT_MATCH"
+                  ? "The exact supplier code was not present in the first 10 Gaugemaster search results. Per the agreed cutoff, this product is recorded as unavailable."
+                  : "Automated check could not verify an exact product and stock result. No stock conclusion has been made."
             }
           };
         } catch (reason) {
