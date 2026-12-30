@@ -17,6 +17,8 @@ export interface SupplierStep {
   name: string;
   method: SupplierMethod;
   note?: string;
+  /** A missing exact code in this list explicitly triggers the next supplier step. */
+  missingCodeMeansFallback?: boolean;
 }
 
 export type SupplierQuantityRule =
@@ -120,7 +122,7 @@ export const INITIAL_MANUFACTURER_RULES: ManufacturerRule[] = ([
   {
     id: "scalextric", name: "Scalextric", pilotOrder: 6,
     supplierSteps: [
-      { id: "hornby-stock-list", name: "Hornby stock list", method: "STOCK_LIST", note: "Quantity above zero confirms stock." },
+      { id: "hornby-stock-list", name: "Hornby stock list", method: "STOCK_LIST", note: "Quantity above zero confirms stock; zero or missing code triggers the Scalextric website check.", missingCodeMeansFallback: true },
       { id: "scalextric-site", name: "Scalextric", method: "LIVE_SITE", note: "Fallback when the code is absent from the Hornby list or its quantity is zero." }
     ],
     stockLists: [{ id: "hornby-stock-list", label: "Hornby stock list", format: "CSV", required: true, validationNote: "Map the exact product-code column and the quantity column. Positive quantity is in stock; zero or absent code triggers the Scalextric site check.", requiresQuantityColumn: true }],
