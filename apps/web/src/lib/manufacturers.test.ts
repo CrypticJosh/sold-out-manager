@@ -5,7 +5,7 @@ describe("initial manufacturer rule registry", () => {
   it("contains the ten agreed pilot manufacturers in the documented pilot sequence", () => {
     expect(INITIAL_MANUFACTURER_RULES.map(rule => rule.name)).toEqual([
       "Kato", "Lionheart", "Oxford Diecast", "Oxford Rail", "Rapido Trains UK",
-      "Scalextric", "Scenecraft", "Cavalex Models", "Revolution Trains", "Heljan", "Dapol"
+      "Scalextric", "Scenecraft", "Cavalex Models", "Revolution Trains", "Heljan", "Accurascale", "Dapol"
     ]);
     expect(validateManufacturerRegistry()).toEqual([]);
   });
