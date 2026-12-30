@@ -231,3 +231,19 @@ h2 { font-size:18px; }
   .saved-job-row { align-items:flex-start; flex-wrap:wrap; }
   .saved-job-row time { width:100%; }
 }
+
+.stock-upload-panel { margin: 0 0 17px; }
+.stock-job-select { display:grid; gap:7px; max-width:460px; color:var(--muted); font-size:13px; font-weight:600; }
+.stock-job-select select { min-height:39px; padding:0 10px; border:1px solid var(--border); border-radius:6px; background:var(--surface-2); color:var(--text); font:inherit; }
+.stock-requirements { margin-top:17px; border-top:1px solid var(--border); }
+.stock-requirement { display:flex; align-items:center; justify-content:space-between; gap:20px; padding:15px 0; border-bottom:1px solid var(--border); }
+.stock-requirement-info { min-width:0; flex:1; }
+.stock-requirement-info strong,.stock-file strong { display:block; font-size:13px; }
+.stock-requirement-info span,.stock-file small { display:block; margin-top:4px; color:var(--muted); font-size:12px; }
+.stock-requirement-info small { display:block; margin-top:5px; color:var(--subtle); font-size:11px; line-height:1.5; }
+.stock-file { display:flex; align-items:center; gap:10px; color:var(--good); }
+.stock-file>div { min-width:0; }
+.stock-file strong { color:var(--text); overflow-wrap:anywhere; }
+.stock-file-picker { position:relative; overflow:hidden; white-space:nowrap; }
+.stock-file-picker input { position:absolute; inset:0; opacity:0; cursor:pointer; }
+@media(max-width:650px) { .stock-requirement { align-items:flex-start; flex-direction:column; } }
