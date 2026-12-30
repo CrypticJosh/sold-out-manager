@@ -47,6 +47,12 @@ export function buildSupplierRunPlan(
     if (sku) skuCounts.set(sku, (skuCounts.get(sku) ?? 0) + 1);
   }
 
+  const evidenceBySku = new Map<string, SupplierCheckResult[]>();
+  for (const item of evidence) {
+    const key = item.sku.trim();
+    evidenceBySku.set(key, [...(evidenceBySku.get(key) ?? []), item]);
+  }
+
   const items = rows.map(row => {
     const sku = row.sku.trim();
     if (!sku) {
@@ -56,7 +62,7 @@ export function buildSupplierRunPlan(
       return { rowNumber: row.rowNumber, sku, action: "MANUAL_REVIEW" as const, explanation: "Duplicate Shopify SKU in this manufacturer job; all duplicate rows require review." };
     }
 
-    const productEvidence = evidence.filter(item => item.sku.trim() === sku);
+    const productEvidence = evidenceBySku.get(sku) ?? [];
     const decision = resolveSupplierSequence(
       sku,
       rule.supplierSteps,
