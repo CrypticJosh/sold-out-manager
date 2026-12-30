@@ -100,4 +100,13 @@ export async function listJobFiles(jobId: string): Promise<StoredJobFile[]> {
 export async function deleteJobFile(id: string): Promise<void> {
   await runTransaction(FILE_STORE, "readwrite", store => store.delete(id), "Could not remove the stock-list file.");
 }
-\n/** Permanently removes the complete browser-local workspace while preserving localStorage preferences. */\nexport async function clearLocalWorkspace(): Promise<void> {\n  await new Promise<void>((resolve, reject) => {\n    const request = indexedDB.deleteDatabase(DATABASE);\n    request.onsuccess = () => resolve();\n    request.onerror = () => reject(request.error ?? new Error("Could not delete local workspace data."));\n    request.onblocked = () => reject(new Error("The local database is still in use by another Sold Out Manager tab. Close other app tabs and try again."));\n  });\n}\n
+
+/** Permanently removes the complete browser-local workspace while preserving localStorage preferences. */
+export async function clearLocalWorkspace(): Promise<void> {
+  await new Promise<void>((resolve, reject) => {
+    const request = indexedDB.deleteDatabase(DATABASE);
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error ?? new Error("Could not delete local workspace data."));
+    request.onblocked = () => reject(new Error("The local database is still in use by another Sold Out Manager tab. Close other app tabs and try again."));
+  });
+}
