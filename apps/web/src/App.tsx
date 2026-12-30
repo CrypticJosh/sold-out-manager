@@ -10,6 +10,7 @@ import { buildManufacturerJobDraft } from "./lib/jobSelection";
 import type { ReviewJob } from "@sold-out-manager/shared";
 import { pingBrowserConnector } from "./lib/connectorClient";
 import { StockListUploads } from "./components/StockListUploads";
+import { SupplierEvidencePanel } from "./components/SupplierEvidencePanel";
 
 type Theme = "dark" | "light";
 type Filter = "ALL" | ImportDisposition;
@@ -326,6 +327,7 @@ function App() {
               }}><ArrowDownToLine size={14}/>Export product snapshot</button>
             </div>
             {selectedSavedJob.currentStep && <p className="saved-job-step">Current step: {selectedSavedJob.currentStep}</p>}
+            <SupplierEvidencePanel job={selectedSavedJob} />
             {selectedSavedJob.lastError && <div className="import-error"><AlertTriangle size={15}/>{selectedSavedJob.lastError}</div>}
             <div className="saved-job-product-table-wrap"><table className="product-table saved-job-product-table"><thead><tr><th>CSV row</th><th>SKU</th><th>Warehouse</th><th>Shop</th><th>Station</th><th>Tags</th></tr></thead><tbody>
               {(selectedSavedJob.productRows ?? []).slice(0,100).map((row,index) => <tr key={row.rowNumber + ":" + index}><td>{row.rowNumber}</td><td className="sku-cell">{row.sku || "—"}</td><td>{formatQuantity(row.warehouse)}</td><td>{formatQuantity(row.shop)}</td><td>{formatQuantity(row.station)}</td><td>{row.tags.join(", ") || "—"}</td></tr>)}
