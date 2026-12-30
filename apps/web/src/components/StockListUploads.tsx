@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { AlertTriangle, FileSpreadsheet, Trash2, Upload } from "lucide-react";
 import type { ReviewJob } from "@sold-out-manager/shared";
 import { getManufacturerRule } from "../lib/manufacturers";
@@ -12,7 +12,7 @@ export function StockListUploads({ jobs }: { jobs: ReviewJob[] }) {
   const job = jobs.find(item => item.id === jobId) ?? jobs[0];
   const rule = job?.manufacturerId ? getManufacturerRule(job.manufacturerId) : undefined;
   const requirements = rule?.stockLists ?? [];
-  const currentFiles = useMemo(() => files.filter(file => file.jobId === job?.id), [files, job?.id]);
+  const currentFiles = files.filter(file => file.jobId === job?.id);
 
   useEffect(() => { if (job && !jobId) setJobId(job.id); }, [job, jobId]);
   useEffect(() => {
@@ -29,6 +29,8 @@ export function StockListUploads({ jobs }: { jobs: ReviewJob[] }) {
     if (file.size > 25 * 1024 * 1024) { setError("Stock-list files must be 25 MB or smaller."); return; }
     setBusy(true);
     try {
+      const existing = currentFiles.find(item => item.requirementId === requirementId);
+      if (existing) await deleteJobFile(existing.id);
       const stored: StoredJobFile = {
         id: crypto.randomUUID(), jobId: job.id, requirementId, fileName: file.name,
         format, size: file.size, uploadedAt: new Date().toISOString(), blob: file,
