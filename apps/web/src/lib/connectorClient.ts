@@ -3,6 +3,7 @@ type ConnectorResponse = {
   tabId?: number;
   url?: string;
   error?: string | null;
+  tabs?: Array<{ tabId: number; url: string; title: string }>;
 };
 
 function sendConnectorCommand(type: string, payload: Record<string, unknown> = {}, timeoutMs = 10000): Promise<ConnectorResponse> {
@@ -42,6 +43,10 @@ export function isValidSupplierUrl(value: string): boolean {
   } catch {
     return false;
   }
+}
+
+export async function listSupplierTabs(): Promise<ConnectorResponse> {
+  return sendConnectorCommand("SOM_LIST_SUPPLIER_TABS");
 }
 
 export function openSupplierTab(value: string): Promise<ConnectorResponse> {
