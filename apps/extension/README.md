@@ -2,6 +2,17 @@
 
 Manifest V3 extension for Chrome and Opera-compatible Chromium browsers.
 
+
+## Versioning policy
+
+The extension uses semantic versioning in `manifest.json`:
+
+- **Patch digit** (for example, `0.6.1` to `0.6.2`): every minor fix, bug fix, small improvement, or maintenance change that alters extension code or shipped behaviour.
+- **Minor digit** (for example, `0.6.1` to `0.7.0`): a new backwards-compatible capability or meaningful feature.
+- **Major digit** (for example, `0.6.1` to `1.0.0`): a breaking change or first stable release.
+
+Every extension code change must bump the version before merge. Keep the version returned by the background connector handshake in sync with `manifest.json`. The web app has its own independent version and is not bumped for extension-only changes.
+
 ## Install / reload
 
 1. Open the browser's extensions page.
