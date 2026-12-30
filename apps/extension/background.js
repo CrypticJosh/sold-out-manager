@@ -49,6 +49,23 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return false;
   }
 
+  if (message?.type === "SOM_LIST_SUPPLIER_TABS") {
+    (async () => {
+      const ids = await getManagedTabs();
+      const tabs = (await Promise.all(ids.map(async id => {
+        try {
+          const tab = await chrome.tabs.get(id);
+          return { tabId: id, url: tab.url ?? "", title: tab.title ?? "" };
+        } catch {
+          return null;
+        }
+      }))).filter(Boolean);
+      await setManagedTabs(tabs.map(tab => tab.tabId));
+      sendResponse({ ok: true, tabs });
+    })().catch(() => sendResponse({ ok: false, error: "Could not read managed supplier tabs." }));
+    return true;
+  }
+
   if (message?.type === "SOM_OPEN_SUPPLIER_TAB") {
     const url = validateSupplierUrl(message.url);
     if (!url) {
