@@ -193,6 +193,7 @@ function App() {
         <a className="nav-item active" href="#overview"><Activity size={17} />Overview</a>
         <a className="nav-item" href="#products"><Boxes size={17} />Products{result && <span className="nav-count">{result.counts.ELIGIBLE}</span>}</a>
         <a className="nav-item" href="#workflow"><Workflow size={17} />Workflow</a>
+        <a className="nav-item" href="#saved-jobs"><Boxes size={17} />Saved jobs</a>
       </nav>
       <div className="sidebar-bottom">
         <div className="connection" title={connectorConnected ? "The browser extension handshake succeeded." : "Install or enable the Sold Out Manager Connector extension to enable browser integration."}><span className="status-dot" />{connectorConnected ? "Browser connector connected" : "Browser connector not detected"}</div>
