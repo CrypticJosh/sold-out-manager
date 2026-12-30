@@ -237,15 +237,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         }
         await chrome.tabs.update(tabId,{url:"https://www.bachmann.co.uk/",active:true});
       }
-      const waitComplete = async () => new Promise(resolve => {
+      const waitComplete = async expectedUrl => new Promise(resolve => {
         let settled=false;
         const finish=value=>{if(settled)return;settled=true;chrome.tabs.onUpdated.removeListener(listener);clearTimeout(timer);resolve(value);};
-        const listener=(id,info)=>{if(id===tabId&&info.status==="complete")finish(true);};
+        const listener=(id,info)=>{if(id===tabId&&info.status==="complete")chrome.tabs.get(tabId).then(tab=>finish(!expectedUrl || tab.url===expectedUrl)).catch(()=>finish(false));};
         chrome.tabs.onUpdated.addListener(listener);
         const timer=setTimeout(()=>finish(false),25000);
-        chrome.tabs.get(tabId).then(tab=>{if(tab.status==="complete")finish(true);}).catch(()=>finish(false));
+        chrome.tabs.get(tabId).then(tab=>{if(tab.status==="complete"&&(!expectedUrl||tab.url===expectedUrl))finish(true);}).catch(()=>finish(false));
       });
-      if (!await waitComplete()) { sendResponse({ok:true,tabId,lookup:{status:"PAGE_LOAD_FAILED",expectedCode:sku,note:"Bachmann homepage did not finish loading; no stock conclusion made."}}); return; }
+      if (!await waitComplete("https://www.bachmann.co.uk/")) { sendResponse({ok:true,tabId,lookup:{status:"PAGE_LOAD_FAILED",expectedCode:sku,note:"Bachmann homepage did not finish loading; no stock conclusion made."}}); return; }
       const submitted=await new Promise(resolve=>chrome.tabs.sendMessage(tabId,{type:"SOM_BACHMANN_SUBMIT_SEARCH",sku},response=>resolve(chrome.runtime.lastError?null:response)));
       if (!submitted || submitted.status!=="SEARCH_SUBMITTED") { sendResponse({ok:true,tabId,lookup:{status:submitted?.status??"PAGE_UNAVAILABLE",expectedCode:sku,note:submitted?.note??"Bachmann search adapter did not respond; no stock conclusion made."}}); return; }
       await new Promise(resolve=>setTimeout(resolve,1400));
@@ -257,8 +257,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if(target.protocol!=="https:"||!["www.bachmann.co.uk","bachmann.co.uk"].includes(target.hostname)||!target.pathname.startsWith("/product/")) {
         sendResponse({ok:false,error:"The exact result did not resolve to an approved Bachmann product URL."});return;
       }
-      await chrome.tabs.update(tabId,{url:target.href,active:true});
-      if(!await waitComplete()) {sendResponse({ok:true,tabId,lookup:{status:"PAGE_LOAD_FAILED",expectedCode:sku,productUrl:target.href,note:"Bachmann product page did not finish loading; no stock conclusion made."}});return;}
+      const productLoaded = await new Promise(resolve => {
+        let settled=false;
+        const finish=value=>{if(settled)return;settled=true;chrome.tabs.onUpdated.removeListener(listener);clearTimeout(timer);resolve(value);};
+        const listener=(id,info)=>{if(id===tabId&&info.status==="complete")chrome.tabs.get(tabId).then(tab=>finish(tab.url===target.href)).catch(()=>finish(false));};
+        chrome.tabs.onUpdated.addListener(listener);
+        const timer=setTimeout(()=>finish(false),25000);
+        chrome.tabs.update(tabId,{url:target.href,active:true},()=>{if(chrome.runtime.lastError)finish(false);});
+      });
+      if(!productLoaded) {sendResponse({ok:true,tabId,lookup:{status:"PAGE_LOAD_FAILED",expectedCode:sku,productUrl:target.href,note:"Bachmann product page did not finish loading; no stock conclusion made."}});return;}
       const inspection=await new Promise(resolve=>chrome.tabs.sendMessage(tabId,{type:"SOM_BACHMANN_READ_PRODUCT",sku},response=>resolve(chrome.runtime.lastError?null:response)));
       sendResponse({ok:true,tabId,lookup:{status:inspection?.status??"PAGE_INSPECTION_FAILED",expectedCode:sku,productUrl:target.href,searchResult:search,inspection,note:inspection?.note??"Bachmann product page could not be inspected; no stock conclusion made."}});
     })().catch(()=>sendResponse({ok:false,error:"Bachmann lookup failed unexpectedly. Treat this as a technical failure, not out of stock."}));
