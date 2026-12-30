@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReviewJob, SupplierAvailability } from "@sold-out-manager/shared";
 import { getManufacturerRule, getSupplierProductCode, isSupplierProductCodeMatch } from "../lib/manufacturers";
+import { buildSupplierRunPlan } from "../lib/supplierRunPlan";
 import { listSupplierEvidence, saveSupplierEvidence, loadBatchCheckpoint, saveBatchCheckpoint, type BatchCheckpoint, type StoredSupplierEvidence } from "../lib/jobStore";
 import { closeSupplierTab, searchGaugemasterBySku } from "../lib/connectorClient";
 
@@ -18,10 +19,26 @@ export function GaugemasterBulkChecker({ job, onEvidenceSaved }: { job: ReviewJo
   const products = job.productRows ?? [];
   const rule = getManufacturerRule(job.manufacturerId ?? "");
   const [checkpoint, setCheckpoint] = useState<BatchCheckpoint | null>(null);
+  const [evidence, setEvidence] = useState<StoredSupplierEvidence[]>([]);
   const [running, setRunning] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const pauseRequested = useRef(false);
+  const queue = useMemo(() => rule
+    ? buildSupplierRunPlan(products, rule, evidence.map(item => item.result)).items.filter(item => item.action === "LIVE_SITE" && item.step?.id === "gaugemaster")
+    : [], [products, rule, evidence]);
+  const queueSkus = useMemo(() => queue.map(item => item.sku), [queue]);
+
+  useEffect(() => {
+    let active = true;
+    const refreshEvidence = () => listSupplierEvidence(job.id).then(items => { if (active) setEvidence(items); }).catch(reason => {
+      if (active) setError(reason instanceof Error ? reason.message : "Could not load supplier evidence.");
+    });
+    void refreshEvidence();
+    const handleEvidenceUpdated = () => { void refreshEvidence(); };
+    window.addEventListener("som-supplier-evidence-updated", handleEvidenceUpdated);
+    return () => { active = false; window.removeEventListener("som-supplier-evidence-updated", handleEvidenceUpdated); };
+  }, [job.id]);
 
   useEffect(() => {
     let active = true;
@@ -43,14 +60,23 @@ export function GaugemasterBulkChecker({ job, onEvidenceSaved }: { job: ReviewJo
     let current = start;
     try {
       const existing = await listSupplierEvidence(job.id);
+      const currentQueue = buildSupplierRunPlan(products, rule, existing.map(item => item.result)).items.filter(item => item.action === "LIVE_SITE" && item.step?.id === "gaugemaster");
+      const currentQueueSkus = currentQueue.map(item => item.sku);
+      if (current.queueSkus?.join("\\n") !== currentQueueSkus.join("\\n")) current = { ...current, nextIndex: 0, total: currentQueue.length, queueSkus: currentQueueSkus };
       let tabId = current.tabId ?? undefined;
-      for (let index = current.nextIndex; index < products.length; index += 1) {
+      for (let index = current.nextIndex; index < currentQueue.length; index += 1) {
         if (pauseRequested.current) break;
-        const product = products[index];
+        const queued = currentQueue[index];
+        const product = products.find(row => row.rowNumber === queued.rowNumber && row.sku.trim() === queued.sku);
+        if (!product) {
+          current = { ...current, nextIndex: index + 1, lastSku: queued.sku, total: currentQueue.length, queueSkus: currentQueueSkus, updatedAt: new Date().toISOString() };
+          await saveBatchCheckpoint(current); setCheckpoint(current);
+          continue;
+        }
         const expectedCode = getSupplierProductCode(product.sku, rule, "gaugemaster");
         const alreadyChecked = existing.some(item => item.result.sku === product.sku && item.result.supplierId === "gaugemaster");
         if (alreadyChecked) {
-          current = { ...current, nextIndex: index + 1, lastSku: product.sku, tabId: tabId ?? null, updatedAt: new Date().toISOString() };
+          current = { ...current, nextIndex: index + 1, total: currentQueue.length, queueSkus: currentQueueSkus, lastSku: product.sku, tabId: tabId ?? null, updatedAt: new Date().toISOString() };
           await saveBatchCheckpoint(current); setCheckpoint(current);
           continue;
         }
@@ -96,22 +122,22 @@ export function GaugemasterBulkChecker({ job, onEvidenceSaved }: { job: ReviewJo
         await saveSupplierEvidence(item);
         existing.push(item);
         const nextIndex = index + 1;
-        current = { ...current, status: "RUNNING", nextIndex, total: products.length, tabId: tabId ?? null, lastSku: product.sku, updatedAt: new Date().toISOString() };
+        current = { ...current, status: "RUNNING", nextIndex, total: currentQueue.length, queueSkus: currentQueueSkus, tabId: tabId ?? null, lastSku: product.sku, updatedAt: new Date().toISOString() };
         await saveBatchCheckpoint(current); setCheckpoint(current);
         onEvidenceSaved(existing);
-        if (nextIndex < products.length && !pauseRequested.current) await pause(1800);
+        if (nextIndex < currentQueue.length && !pauseRequested.current) await pause(1800);
       }
-      const status = current.nextIndex >= products.length ? "COMPLETED" : "PAUSED";
+      const status = current.nextIndex >= currentQueue.length ? "COMPLETED" : "PAUSED";
       let closeWarning = "";
       if (status === "COMPLETED" && tabId !== undefined && Number.isInteger(tabId)) {
         const closed = await closeSupplierTab(tabId);
         if (closed.ok) tabId = undefined;
         else closeWarning = " The Gaugemaster tab could not be closed automatically; please close it manually.";
       }
-      current = { ...current, status, total: products.length, tabId: tabId ?? null, updatedAt: new Date().toISOString() };
+      current = { ...current, status, total: currentQueue.length, queueSkus: currentQueueSkus, tabId: tabId ?? null, updatedAt: new Date().toISOString() };
       await saveBatchCheckpoint(current); setCheckpoint(current);
       setMessage(status === "COMPLETED"
-        ? `Gaugemaster batch check completed. The Gaugemaster tab has ${tabId === undefined ? "been closed" : "not been closed"}.${closeWarning} Review ambiguous and failed records before making product decisions.`
+        ? `Gaugemaster stage completed for ${currentQueue.length.toLocaleString()} products whose next configured step was Gaugemaster. Other products may be waiting for a stock list, another supplier, or manual review. The Gaugemaster tab has ${tabId === undefined ? "been closed" : "not been closed"}.${closeWarning}`
         : "Batch paused. Resume will continue from the next unchecked product.");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "The batch stopped unexpectedly. Saved progress is available to resume.");
@@ -122,11 +148,16 @@ export function GaugemasterBulkChecker({ job, onEvidenceSaved }: { job: ReviewJo
 
   async function startOrResume() {
     const next = checkpoint ?? {
-      jobId: job.id, status: "PAUSED" as const, nextIndex: 0, total: products.length,
-      tabId: null, lastSku: null, updatedAt: new Date().toISOString()
+      jobId: job.id, status: "PAUSED" as const, nextIndex: 0, total: queue.length,
+      tabId: null, lastSku: null, queueSkus, updatedAt: new Date().toISOString()
     };
-    await saveBatchCheckpoint(next); setCheckpoint(next);
-    void runFrom(next);
+    const sameQueue = next.queueSkus?.join("\\n") === queueSkus.join("\\n");
+    const prepared = sameQueue && next.status !== "COMPLETED"
+      ? { ...next, total: queue.length }
+      : { ...next, status: "PAUSED" as const, nextIndex: 0, total: queue.length, queueSkus, tabId: null };
+    await saveBatchCheckpoint(prepared); setCheckpoint(prepared);
+    if (!queue.length) { setMessage("No products currently have Gaugemaster as their next configured supplier step."); return; }
+    void runFrom(prepared);
   }
 
   async function pauseBatch() {
@@ -134,23 +165,24 @@ export function GaugemasterBulkChecker({ job, onEvidenceSaved }: { job: ReviewJo
     setMessage("Pausing after the current product finishes…");
   }
 
-  const done = checkpoint?.nextIndex ?? 0;
-  const percent = products.length ? Math.round((done / products.length) * 100) : 0;
-  if (!rule || rule.supplierSteps[0]?.id !== "gaugemaster" || !products.length) return null;
+  const sameQueue = checkpoint?.queueSkus?.join("\\n") === queueSkus.join("\\n");
+  const done = sameQueue ? checkpoint?.nextIndex ?? 0 : 0;
+  const percent = queue.length ? Math.round((done / queue.length) * 100) : 0;
+  if (!rule || !rule.supplierSteps.some(step => step.id === "gaugemaster") || !products.length) return null;
 
   return <section className="supplier-tab-controls gaugemaster-bulk-checker">
     <div className="eyebrow">GAUGEMASTER · BULK SUPPLIER CHECK</div>
     <div className="supplier-search-row">
-      <div><strong>Check the full {job.manufacturer} job</strong><p className="import-hint">Checks each eligible SKU sequentially on Gaugemaster, verifies the exact product code, captures stock wording and saves evidence locally. Ambiguous results and technical failures are never treated as out of stock.</p></div>
+      <div><strong>Check products whose next supplier is Gaugemaster</strong><p className="import-hint">Only products whose configured sequence has reached Gaugemaster are queued. Products waiting for a required stock list, another supplier or manual review are left untouched. Exact product codes are verified before stock wording is saved.</p></div>
       <div className="supplier-batch-actions">
         {running
           ? <button className="quiet-button" type="button" onClick={pauseBatch}>Pause batch</button>
-          : <button className="primary-button" type="button" disabled={done >= products.length} onClick={startOrResume}>{done ? "Resume batch" : "Start bulk check"}</button>}
+          : <button className="primary-button" type="button" disabled={!queue.length || done >= queue.length} onClick={startOrResume}>{done ? "Resume batch" : "Start bulk check"}</button>}
       </div>
     </div>
     <div className="supplier-batch-progress" role="progressbar" aria-valuemin={0} aria-valuemax={products.length} aria-valuenow={done}>
       <div className="supplier-batch-progress-track"><span style={{ width: `${percent}%` }} /></div>
-      <small>{done} of {products.length} products checked · {percent}% · {checkpoint?.status ?? "NOT STARTED"}</small>
+      <small>{done} of {queue.length} queued Gaugemaster tasks processed · {percent}% · {checkpoint?.status ?? "NOT STARTED"}</small>
     </div>
     {checkpoint?.lastSku && <small>Last processed SKU: {checkpoint.lastSku}</small>}
     {message && <p className="import-hint" role="status">{message}</p>}
