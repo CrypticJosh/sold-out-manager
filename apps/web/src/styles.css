@@ -448,3 +448,13 @@ h2 { font-size:18px; }
 .supplier-search-row .primary-button { opacity:1; cursor:pointer; white-space:nowrap; min-height:40px; }
 .supplier-search-row .primary-button:disabled { opacity:.45; cursor:not-allowed; }
 @media (max-width:700px) { .supplier-search-row { align-items:stretch; flex-direction:column; } .supplier-search-row .primary-button { width:100%; justify-content:center; } }
+
+
+/* Manufacturer batch checker */
+.kato-bulk-checker { margin: 18px 0; padding: 18px; border: 1px solid var(--border, rgba(255,255,255,.12)); border-radius: 12px; background: var(--panel, rgba(255,255,255,.025)); }
+.supplier-batch-actions { display: flex; align-items: center; gap: 8px; }
+.supplier-batch-progress { display: grid; gap: 7px; margin: 14px 0 8px; }
+.supplier-batch-progress-track { height: 8px; overflow: hidden; border-radius: 99px; background: var(--border, rgba(255,255,255,.12)); }
+.supplier-batch-progress-track span { display: block; height: 100%; border-radius: inherit; background: var(--accent, #6c9df5); transition: width .2s ease; }
+.supplier-batch-progress small, .kato-bulk-checker > small { color: var(--muted, #9aa3b2); font-size: 12px; }
+@media (max-width: 700px) { .supplier-batch-actions { width: 100%; } .supplier-batch-actions button { width: 100%; } }

@@ -6,7 +6,18 @@ const STORE = "imports";
 const JOB_STORE = "jobs";
 const FILE_STORE = "job-files";
 const EVIDENCE_STORE = "supplier-evidence";
-const VERSION = 4;
+const BATCH_STORE = "batch-checkpoints";
+const VERSION = 5;
+
+export interface BatchCheckpoint {
+  jobId: string;
+  status: "RUNNING" | "PAUSED" | "COMPLETED";
+  nextIndex: number;
+  total: number;
+  tabId: number | null;
+  lastSku: string | null;
+  updatedAt: string;
+}
 
 export interface StoredSupplierEvidence {
   id: string;
@@ -46,6 +57,7 @@ function openDatabase(): Promise<IDBDatabase> {
         const evidence = db.createObjectStore(EVIDENCE_STORE, { keyPath: "id" });
         evidence.createIndex("jobId", "jobId", { unique: false });
       }
+      if (!db.objectStoreNames.contains(BATCH_STORE)) db.createObjectStore(BATCH_STORE, { keyPath: "jobId" });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error("Could not open local job storage."));
@@ -91,8 +103,9 @@ export async function deleteReviewJob(id: string): Promise<void> {
   const db = await openDatabase();
   try {
     await new Promise<void>((resolve, reject) => {
-      const transaction = db.transaction([JOB_STORE, FILE_STORE, EVIDENCE_STORE], "readwrite");
+      const transaction = db.transaction([JOB_STORE, FILE_STORE, EVIDENCE_STORE, BATCH_STORE], "readwrite");
       transaction.objectStore(JOB_STORE).delete(id);
+      transaction.objectStore(BATCH_STORE).delete(id);
       const evidenceIndex = transaction.objectStore(EVIDENCE_STORE).index("jobId");
       const evidenceRequest = evidenceIndex.openKeyCursor(IDBKeyRange.only(id));
       evidenceRequest.onsuccess = () => {
@@ -156,4 +169,11 @@ export async function listSupplierEvidence(jobId: string): Promise<StoredSupplie
 }
 export async function deleteSupplierEvidence(id: string): Promise<void> {
   await runTransaction(EVIDENCE_STORE, "readwrite", store => store.delete(id), "Could not delete supplier evidence.");
+}
+
+export async function saveBatchCheckpoint(checkpoint: BatchCheckpoint): Promise<void> {
+  await runTransaction(BATCH_STORE, "readwrite", store => store.put(checkpoint), "Could not save the batch progress checkpoint.");
+}
+export async function loadBatchCheckpoint(jobId: string): Promise<BatchCheckpoint | null> {
+  return (await runTransaction<BatchCheckpoint | undefined>(BATCH_STORE, "readonly", store => store.get(jobId), "Could not restore the batch progress checkpoint.")) ?? null;
 }
