@@ -59,7 +59,7 @@ describe("ordered supplier sequence", () => {
   });
 
   it("accepts a supplier-specific code derived from an internal Shopify SKU", () => {
-    const kato = result({ sku: "KAT-23-164", matchedCode: "23-164" });
+    const kato = result({ sku: "KAT-23-164", supplierId: "gaugemaster", supplierName: "Gaugemaster", matchedCode: "23-164" });
     const katoSteps: SupplierStep[] = [{ id: "gaugemaster", name: "Gaugemaster", method: "LIVE_SITE" }];
     expect(resolveSupplierSequence("KAT-23-164", katoSteps, [kato], () => "23-164")).toMatchObject({ status: "UNAVAILABLE" });
   });
