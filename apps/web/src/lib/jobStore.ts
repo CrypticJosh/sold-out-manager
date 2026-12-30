@@ -12,11 +12,14 @@ export interface StoredJobFile {
   jobId: string;
   requirementId: string;
   fileName: string;
-  format: "CSV" | "XLSX";
+  format: "CSV" | "XLS";
   size: number;
   uploadedAt: string;
   blob: Blob;
-  validationStatus: "AWAITING_VALIDATION";
+  validationStatus: "AWAITING_VALIDATION" | "MAPPED";
+  headers?: string[];
+  codeColumn?: string;
+  quantityColumn?: string;
 }
 
 function openDatabase(): Promise<IDBDatabase> {

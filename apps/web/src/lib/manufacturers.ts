@@ -1,7 +1,7 @@
 import type { RecommendationPolicy } from "./recommendations";
 
 export type SupplierMethod = "LIVE_SITE" | "STOCK_LIST" | "WHEN_ITS_GONE";
-export type StockListFormat = "CSV" | "XLSX";
+export type StockListFormat = "CSV" | "XLS";
 
 export interface StockListRequirement {
   id: string;
@@ -9,6 +9,7 @@ export interface StockListRequirement {
   format: StockListFormat;
   required: boolean;
   validationNote: string;
+  requiresQuantityColumn?: boolean;
 }
 
 export interface SupplierStep {
@@ -78,7 +79,7 @@ export const INITIAL_MANUFACTURER_RULES: ManufacturerRule[] = [
       { id: "john-ayrey", name: "John Ayrey", method: "LIVE_SITE" },
       { id: "cleveland-diecast", name: "Cleveland Diecast", method: "LIVE_SITE" }
     ],
-    stockLists: [{ id: "oxford-diecast-list", label: "Oxford Diecast stock list", format: "XLSX", required: true, validationNote: "Column mappings must be validated against an actual uploaded workbook before processing." }],
+    stockLists: [{ id: "oxford-diecast-list", label: "Oxford Diecast stock list", format: "XLS", required: true, validationNote: "Column mappings must be validated against an actual uploaded workbook before processing." }],
     recommendation: archiveWhenUnavailable, requireExactCode: true,
     notes: ["The stock list is manually downloaded from Dropbox for each job."]
   },
@@ -104,7 +105,7 @@ export const INITIAL_MANUFACTURER_RULES: ManufacturerRule[] = [
       { id: "hornby-stock-list", name: "Hornby stock list", method: "STOCK_LIST", note: "Quantity above zero confirms stock." },
       { id: "scalextric-site", name: "Scalextric", method: "LIVE_SITE", note: "Fallback when the code is absent from the Hornby list or its quantity is zero." }
     ],
-    stockLists: [{ id: "hornby-stock-list", label: "Hornby stock list", format: "CSV", required: true, validationNote: "Exact product code; positive quantity is in stock. Zero or absent code triggers the Scalextric site check." }],
+    stockLists: [{ id: "hornby-stock-list", label: "Hornby stock list", format: "CSV", required: true, validationNote: "Map the exact product-code column and the quantity column. Positive quantity is in stock; zero or absent code triggers the Scalextric site check.", requiresQuantityColumn: true }],
     recommendation: { ...archiveWhenUnavailable, requireApprovalForAvailable: true }, requireExactCode: true,
     quantityRule: { kind: "POSITIVE_OR_FALLBACK", supplierId: "hornby-stock-list", fallbackSupplierId: "scalextric-site" },
     specialHandling: ["If the Scalextric website confirms availability, send the list to Warren before any archive decision."],

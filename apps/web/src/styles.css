@@ -247,3 +247,14 @@ h2 { font-size:18px; }
 .stock-file-picker { position:relative; overflow:hidden; white-space:nowrap; }
 .stock-file-picker input { position:absolute; inset:0; opacity:0; cursor:pointer; }
 @media(max-width:650px) { .stock-requirement { align-items:flex-start; flex-direction:column; } }
+
+.stock-upload-detail { width:min(100%,560px); display:grid; gap:10px; }
+.stock-mapping { display:grid; gap:9px; padding:12px; border:1px solid var(--border); border-radius:7px; background:var(--surface-2); }
+.stock-mapping label { display:grid; gap:5px; color:var(--muted); font-size:12px; font-weight:600; }
+.stock-mapping select { width:100%; min-height:34px; border:1px solid var(--border); border-radius:5px; padding:0 8px; color:var(--text); background:var(--surface); font:inherit; }
+.stock-preview-summary { color:var(--subtle); font-size:11px; }
+.stock-sample { display:grid; gap:5px; overflow:hidden; color:var(--muted); font-size:10px; }
+.stock-sample>div { display:grid; gap:3px; padding:7px; border:1px solid var(--border); border-radius:4px; overflow-wrap:anywhere; }
+.stock-sample strong { color:var(--text); font-size:11px; }
+.stock-sample b { color:var(--subtle); }
+.stock-mapped { display:flex; align-items:center; gap:6px; color:var(--good); font-size:11px; }
