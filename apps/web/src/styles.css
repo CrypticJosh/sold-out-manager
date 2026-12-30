@@ -469,3 +469,26 @@ h2 { font-size:18px; }
   .kato-bulk-checker .supplier-batch-actions { width:100%; }
   .kato-bulk-checker .supplier-batch-actions button { width:100%; }
 }
+
+
+.supplier-run-plan {
+  margin: 18px 0;
+  padding: 16px;
+  border: 1px solid var(--border, #303744);
+  border-radius: 12px;
+  background: var(--panel-subtle, rgba(255,255,255,.02));
+}
+.supplier-run-plan > strong { display: block; margin-top: 6px; font-size: 15px; }
+.supplier-run-plan-preview { display: grid; gap: 8px; margin-top: 12px; }
+.supplier-run-plan-preview > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 0;
+  border-top: 1px solid var(--border, #303744);
+}
+.supplier-run-plan-preview > div > span { display: grid; gap: 3px; min-width: 150px; }
+.supplier-run-plan-preview small { color: var(--muted, #9ca3af); font-size: 12px; }
+@media (max-width: 700px) {
+  .supplier-run-plan-preview > div { flex-direction: column; gap: 5px; }
+}
