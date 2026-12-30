@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { SupplierAvailability } from "@sold-out-manager/shared";
 import type { ReviewJob } from "@sold-out-manager/shared";
-import { getManufacturerRule, getSupplierProductCode } from "../lib/manufacturers";
+import { getManufacturerRule, getSupplierProductCode, isSupplierProductCodeMatch } from "../lib/manufacturers";
 import { resolveSupplierSequence } from "../lib/supplierSequence";
 import { deleteSupplierEvidence, listSupplierEvidence, saveSupplierEvidence, type StoredSupplierEvidence } from "../lib/jobStore";
 import { activateSupplierTab, closeSupplierTab, inspectGaugemasterTab, listSupplierTabs, runGaugemasterLookup, searchGaugemasterBySku } from "../lib/connectorClient";
@@ -112,7 +112,7 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
     event.preventDefault();
     if (!selectedSupplier || !sku.trim() || !rawAvailability.trim()) return;
     const expectedSupplierCode = getSupplierProductCode(sku, rule, supplierId);
-    if (matchedCode.trim() !== expectedSupplierCode) { setError(`The supplier product code must exactly match ${expectedSupplierCode} for Shopify SKU ${sku}.`); return; }
+    if (!isSupplierProductCodeMatch(matchedCode, expectedSupplierCode, rule, supplierId)) { setError(`The supplier product code must match ${expectedSupplierCode} (or a configured supplier-specific equivalent) for Shopify SKU ${sku}.`); return; }
     if (!codeVerified) { setError("Confirm that you have visually checked the exact product code on the supplier page."); return; }
     setSaving(true); setError("");
     const item: StoredSupplierEvidence = {
@@ -175,7 +175,7 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
       <label>Observed availability<select value={availability} onChange={event => setAvailability(event.target.value as SupplierAvailability)}>{AVAILABILITY.map(value => <option key={value} value={value}>{value.replaceAll("_"," ")}</option>)}</select></label>
       <label className="evidence-wide">Raw supplier wording<input value={rawAvailability} onChange={event => setRawAvailability(event.target.value)} placeholder="e.g. In stock, Out of stock, Available to order" required/></label>
       <label className="evidence-wide">Product URL (optional)<input type="url" value={productUrl} onChange={event => setProductUrl(event.target.value)} placeholder="https://…"/></label>
-      <div className="evidence-form-actions"><span>Recorded as manual evidence</span><button className="primary-button" type="submit" disabled={saving || !rawAvailability.trim() || !codeVerified || matchedCode.trim() !== getSupplierProductCode(sku, rule, supplierId)}>{saving ? "Saving…" : "Save evidence"}</button></div>
+      <div className="evidence-form-actions"><span>Recorded as manual evidence</span><button className="primary-button" type="submit" disabled={saving || !rawAvailability.trim() || !codeVerified || !isSupplierProductCodeMatch(matchedCode, getSupplierProductCode(sku, rule, supplierId), rule, supplierId)}>{saving ? "Saving…" : "Save evidence"}</button></div>
     </form>
     <div className={"supplier-sequence-status sequence-" + sequenceDecision.status.toLowerCase()}>
       <div className="eyebrow">ORDERED SUPPLIER WORKFLOW</div>
