@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, FileSpreadsheet, Trash2, Upload, CheckCircle2 } from "lucide-react";
+import { AlertTriangle, ArrowDownToLine, FileSpreadsheet, Trash2, Upload, CheckCircle2 } from "lucide-react";
 import type { ReviewJob } from "@sold-out-manager/shared";
 import { getManufacturerRule } from "../lib/manufacturers";
 import { parseCsv } from "../lib/productImport";
@@ -7,6 +7,22 @@ import { deleteJobFile, listJobFiles, saveJobFile, type StoredJobFile } from "..
 import { matchProductsToStockList, type StockListMatch } from "../lib/stockListMatch";
 
 type CsvPreview = { headers: string[]; sample: string[][]; rows: number };
+function exportMatchEvidence(file: StoredJobFile, matches: StockListMatch[], manufacturer: string) {
+  const headers = ["Manufacturer", "Supplier stock list", "Source file", "Uploaded at", "SKU", "Result", "Quantity", "Explanation"];
+  const quote = (value: unknown) => '"' + String(value ?? "").replace(/"/g, '""') + '"';
+  const rows = matches.map(match => [
+    manufacturer, file.requirementId, file.fileName, file.uploadedAt,
+    match.sku, match.status, match.quantity ?? "", match.explanation
+  ]);
+  const csv = [headers, ...rows].map(row => row.map(quote).join(",")).join("\\r\\n");
+  const blob = new Blob(["\\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = `${manufacturer.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-stock-list-match-evidence.csv`;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
 export function StockListUploads({ jobs }: { jobs: ReviewJob[] }) {
   const [jobId, setJobId] = useState("");
   const [files, setFiles] = useState<StoredJobFile[]>([]);
@@ -128,6 +144,7 @@ export function StockListUploads({ jobs }: { jobs: ReviewJob[] }) {
                   const count = matchResults[uploaded.id].filter(item => item.status === status).length;
                   return count ? <span key={status}><strong>{count}</strong> {status.replaceAll("_", " ").toLowerCase()}</span> : null;
                 })}</div>
+                <div className="stock-match-actions"><span>{matchResults[uploaded.id].length.toLocaleString()} product results</span><button className="quiet-button" onClick={() => exportMatchEvidence(uploaded, matchResults[uploaded.id], job.manufacturer)}><ArrowDownToLine size={14}/>Export match evidence</button></div>
                 <div className="stock-match-table-wrap"><table className="stock-match-table"><thead><tr><th>SKU</th><th>Result</th><th>Quantity</th><th>Explanation</th></tr></thead><tbody>
                   {matchResults[uploaded.id].map((item, index) => <tr key={item.sku + ":" + index}><td>{item.sku}</td><td><span className={"match-status match-" + item.status.toLowerCase()}>{item.status.replaceAll("_", " ")}</span></td><td>{item.quantity ?? "—"}</td><td>{item.explanation}</td></tr>)}
                 </tbody></table></div>
