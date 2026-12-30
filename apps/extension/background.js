@@ -45,7 +45,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message?.type === "SOM_CONNECTOR_PING") {
-    sendResponse({ ok: true, connector: "sold-out-manager", version: "0.7.4" });
+    sendResponse({ ok: true, connector: "sold-out-manager", version: "0.7.6" });
     return false;
   }
 
@@ -150,7 +150,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       // override an ambiguous result.
       for (let attempt = 0; attempt < 7; attempt += 1) {
         searchResult = await new Promise(resolve => chrome.tabs.sendMessage(tabId, {
-          type: "SOM_GAUGEMASTER_RESOLVE_SEARCH", expectedCode
+          type: "SOM_GAUGEMASTER_RESOLVE_SEARCH", expectedCode, manufacturerId: message.manufacturerId
         }, response => resolve(chrome.runtime.lastError ? null : response)));
         // A missing response can mean the document_idle content script has
         // not been injected yet. Retry that transient state just like an empty
@@ -201,7 +201,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return;
       }
       const inspection = await new Promise(resolve => chrome.tabs.sendMessage(tabId, {
-        type: "SOM_GAUGEMASTER_READ_PAGE", expectedCode
+        type: "SOM_GAUGEMASTER_READ_PAGE", expectedCode, manufacturerId: message.manufacturerId
       }, response => resolve(chrome.runtime.lastError ? null : response)));
       if (!inspection) {
         sendResponse({ ok: true, lookup: { status: "PAGE_INSPECTION_FAILED", expectedCode, productUrl: target.href, note: "The product page could not be inspected. This is a technical failure, not an out-of-stock result." }});

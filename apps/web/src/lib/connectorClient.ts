@@ -74,8 +74,9 @@ export function closeSupplierTabsForHost(host: string): Promise<ConnectorRespons
   return sendConnectorCommand("SOM_CLOSE_SUPPLIER_TABS_FOR_HOST", { host: host.toLowerCase() });
 }
 
-export async function searchGaugemasterBySku(supplierCode: string, reuseTabId?: number): Promise<ConnectorResponse> {
-  const opened = await sendConnectorCommand("SOM_SEARCH_GAUGEMASTER_SKU", { sku: supplierCode, ...(reuseTabId === undefined ? {} : { reuseTabId }) });
+export async function searchGaugemasterBySku(supplierCode: string, reuseTabId?: number, manufacturerId?: string): Promise<ConnectorResponse> {
+  const context = manufacturerId ? { manufacturerId } : {};
+  const opened = await sendConnectorCommand("SOM_SEARCH_GAUGEMASTER_SKU", { sku: supplierCode, ...context, ...(reuseTabId === undefined ? {} : { reuseTabId }) });
   if (!opened.ok || !Number.isInteger(opened.tabId)) return opened;
 
   // The extension background owns readiness polling and exact-match retries.
@@ -83,7 +84,7 @@ export async function searchGaugemasterBySku(supplierCode: string, reuseTabId?: 
   // multiplied worst-case waits and made a missing product unnecessarily slow.
   const lookup = await sendConnectorCommand(
     "SOM_RUN_GAUGEMASTER_LOOKUP",
-    { tabId: opened.tabId, expectedCode: supplierCode.trim() },
+    { tabId: opened.tabId, expectedCode: supplierCode.trim(), ...context },
     40000
   );
   return { ...lookup, tabId: opened.tabId, url: opened.url };
@@ -92,11 +93,11 @@ export function inspectGaugemasterTab(tabId?: number): Promise<ConnectorResponse
   return sendConnectorCommand("SOM_INSPECT_GAUGEMASTER_TAB", tabId === undefined ? {} : { tabId });
 }
 
-export function runGaugemasterLookup(tabId: number, expectedCode: string): Promise<ConnectorResponse> {
+export function runGaugemasterLookup(tabId: number, expectedCode: string, manufacturerId?: string): Promise<ConnectorResponse> {
   if (!Number.isInteger(tabId) || !expectedCode.trim()) {
     return Promise.resolve({ ok: false, error: "A managed Gaugemaster tab and supplier product code are required." });
   }
-  return sendConnectorCommand("SOM_RUN_GAUGEMASTER_LOOKUP", { tabId, expectedCode: expectedCode.trim() }, 40000);
+  return sendConnectorCommand("SOM_RUN_GAUGEMASTER_LOOKUP", { tabId, expectedCode: expectedCode.trim(), ...(manufacturerId ? { manufacturerId } : {}) }, 40000);
 }
 
 export async function runBachmannLookup(sku: string, reuseTabId?: number): Promise<ConnectorResponse> {
