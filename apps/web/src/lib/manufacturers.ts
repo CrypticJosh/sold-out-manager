@@ -22,6 +22,13 @@ export type SupplierQuantityRule =
   | { kind: "POSITIVE_OR_FALLBACK"; supplierId: string; fallbackSupplierId: string }
   | { kind: "UNAVAILABLE_AT_OR_BELOW"; supplierId: string; threshold: number };
 
+export type QuantityEvaluation =
+  | { status: "AVAILABLE"; explanation: string }
+  | { status: "UNAVAILABLE"; explanation: string }
+  | { status: "CHECK_FALLBACK"; fallbackSupplierId: string; explanation: string }
+  | { status: "NOT_FOUND"; explanation: string }
+  | { status: "MANUAL_REVIEW"; explanation: string };
+
 export interface ManufacturerRule {
   id: string;
   name: string;
