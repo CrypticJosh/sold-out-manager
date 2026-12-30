@@ -16,8 +16,21 @@ function submitSearch(sku) {
   const input = findSearchInput();
   if (!input) return { status:"SEARCH_INPUT_NOT_FOUND", note:"Could not identify a visible Bachmann site search field." };
   const form = input.closest("form");
-  const button = form?.querySelector('button[type="submit"],input[type="submit"],button:not([type])') ??
-    document.querySelector('button[aria-label*="search" i],button[class*="search" i]');
+  // Bachmann's search icon is rendered beside the field and may sit outside
+  // the form element. Walk only the field's nearby containers so autocomplete
+  // product links can never be mistaken for the submit control.
+  const nearby = [];
+  let parent = input.parentElement;
+  for (let depth = 0; parent && depth < 6; depth += 1, parent = parent.parentElement) {
+    nearby.push(...parent.querySelectorAll('button,input[type="submit"],[role="button"]'));
+    if (form && parent === form) break;
+  }
+  const button = form?.querySelector('button[type="submit"],input[type="submit"]') ??
+    nearby.find(el => visible(el) && (
+      /search|submit/i.test([el.getAttribute("aria-label"),el.getAttribute("title"),el.className].join(" ")) ||
+      Boolean(el.querySelector("svg")) || el.tagName === "BUTTON"
+    )) ??
+    document.querySelector('button[aria-label*="search" i],button[title*="search" i],button[class*="search" i]');
   const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value")?.set;
   if (setter) setter.call(input, sku); else input.value = sku;
   input.dispatchEvent(new Event("input",{bubbles:true}));
@@ -27,14 +40,13 @@ function submitSearch(sku) {
   // some themes and leave the typed value sitting on the homepage.
   if (button) {
     button.click();
-  } else if (form?.requestSubmit) {
-    form.requestSubmit();
-  } else {
-    input.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",code:"Enter",keyCode:13,which:13,bubbles:true}));
-    input.dispatchEvent(new KeyboardEvent("keyup",{key:"Enter",code:"Enter",keyCode:13,which:13,bubbles:true}));
-    return { status:"SEARCH_SUBMIT_TRIGGERED", note:"Triggered Enter on the visible Bachmann search field; waiting for the results page." };
+    return { status:"SEARCH_SUBMITTED", note:"Clicked the visible Bachmann magnifying-glass/search control; the background must verify navigation before inspecting results." };
   }
-  return { status:"SEARCH_SUBMITTED", note:"Activated the Bachmann search control for the exact supplier code." };
+  if (form?.requestSubmit) {
+    form.requestSubmit();
+    return { status:"SEARCH_SUBMIT_TRIGGERED", note:"Submitted the Bachmann search form; the background must verify navigation before inspecting results." };
+  }
+  return { status:"SEARCH_SUBMIT_NOT_FOUND", note:"The SKU was entered, but no nearby Bachmann search button or form submit control could be identified. No search was claimed." };
 }
 function resolveSearch(sku) {
   const links = [...document.querySelectorAll("a[href]")].filter(visible);
