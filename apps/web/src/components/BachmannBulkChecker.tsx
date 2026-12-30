@@ -1,18 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ReviewJob, SupplierAvailability } from "@sold-out-manager/shared";
+import type { ReviewJob } from "@sold-out-manager/shared";
 import { getManufacturerRule, getSupplierProductCode, isSupplierProductCodeMatch } from "../lib/manufacturers";
 import { buildSupplierRunPlan } from "../lib/supplierRunPlan";
 import { listSupplierEvidence, saveSupplierEvidence, loadBatchCheckpoint, saveBatchCheckpoint, type BatchCheckpoint, type StoredSupplierEvidence } from "../lib/jobStore";
 import { closeSupplierTab, runBachmannLookup } from "../lib/connectorClient";
 import { classifyBachmannAvailability } from "../lib/supplierBatch";
-
-function classifyWording(value: string): SupplierAvailability {
-  const text = value.toLowerCase();
-  if (/out of stock|sold out|currently unavailable|not in stock|temporarily unavailable/.test(text)) return "UNAVAILABLE";
-  if (/available to order|back.?order|pre.?order/.test(text)) return "AVAILABLE_TO_ORDER";
-  if (/in stock|only\s+\d+\s+left|\d+\s+in stock|available now/.test(text)) return "AVAILABLE";
-  return "AMBIGUOUS";
-}
 
 const pause = (ms: number) => new Promise(resolve => window.setTimeout(resolve, ms));
 
@@ -171,7 +163,7 @@ export function BachmannBulkChecker({ job, onEvidenceSaved }: { job: ReviewJob; 
   if (!rule || !rule.supplierSteps.some(step => step.id === "bachmann") || !products.length) return null;
 
   return <section className="supplier-tab-controls bachmann-bulk-checker">
-    <div className="eyebrow">GAUGEMASTER · BULK SUPPLIER CHECK</div>
+    <div className="eyebrow">BACHMANN · BULK SUPPLIER CHECK</div>
     <div className="supplier-search-row">
       <div><strong>Check products whose next supplier is Bachmann</strong><p className="import-hint">Only products whose configured sequence has reached Bachmann are queued. Products waiting for a required stock list, another supplier or manual review are left untouched. Exact product codes are verified before stock wording is saved.</p></div>
       <div className="supplier-batch-actions">
