@@ -1,7 +1,7 @@
 import type { RecommendationPolicy } from "./recommendations";
 
 export type SupplierMethod = "LIVE_SITE" | "STOCK_LIST" | "WHEN_ITS_GONE";
-export type StockListFormat = "CSV" | "XLSX";
+export type StockListFormat = "CSV" | "XLS";
 
 export interface StockListRequirement {
   id: string;
@@ -79,7 +79,7 @@ export const INITIAL_MANUFACTURER_RULES: ManufacturerRule[] = [
       { id: "john-ayrey", name: "John Ayrey", method: "LIVE_SITE" },
       { id: "cleveland-diecast", name: "Cleveland Diecast", method: "LIVE_SITE" }
     ],
-    stockLists: [{ id: "oxford-diecast-list", label: "Oxford Diecast stock list", format: "XLSX", required: true, validationNote: "Column mappings must be validated against an actual uploaded workbook before processing." }],
+    stockLists: [{ id: "oxford-diecast-list", label: "Oxford Diecast stock list", format: "XLS", required: true, validationNote: "Column mappings must be validated against an actual uploaded workbook before processing." }],
     recommendation: archiveWhenUnavailable, requireExactCode: true,
     notes: ["The stock list is manually downloaded from Dropbox for each job."]
   },
