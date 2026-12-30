@@ -53,6 +53,7 @@ describe("Bachmann stock and ETA interpretation", () => {
   it("treats in-stock as available regardless of ETA", () => {
     expect(classifyBachmannAvailability("In stock", "Arrived").availability).toBe("AVAILABLE");
     expect(classifyBachmannAvailability("In stock", "Expected March").availability).toBe("AVAILABLE");
+    expect(classifyBachmannAvailability("In stock", "").availability).toBe("AVAILABLE");
   });
   it("treats out of stock with Arrived ETA as discontinued", () => {
     const result = classifyBachmannAvailability("Out of stock", "Arrived");
