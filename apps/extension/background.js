@@ -59,7 +59,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const url = new URL("https://www.gaugemastertrade.com/catalogsearch/result/");
     url.searchParams.set("q", sku);
     const requestedTabId = Number.isInteger(message.reuseTabId) ? message.reuseTabId : null;
-    const requestedTabIsManaged = requestedTabId !== null && (await getManagedTabs()).includes(requestedTabId);
     const openSearchTab = async tab => {
       if (chrome.runtime.lastError || !Number.isInteger(tab?.id)) {
         sendResponse({ ok: false, error: chrome.runtime.lastError?.message ?? "Could not open Gaugemaster search." });
@@ -78,7 +77,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       // Only reuse tabs explicitly registered as managed by this extension.
       // Never scan all browser tabs: a user may have an independent supplier
       // tab open in another Opera workspace which must remain untouched.
-      let reuseTabId = requestedTabIsManaged ? requestedTabId : null;
+      let reuseTabId = requestedTabId !== null && ids.includes(requestedTabId) ? requestedTabId : null;
       for (const id of [...ids]) {
         try {
           const tab = await chrome.tabs.get(id);
