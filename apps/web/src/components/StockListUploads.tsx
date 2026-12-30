@@ -1,12 +1,15 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, FileSpreadsheet, Trash2, Upload } from "lucide-react";
+import { AlertTriangle, FileSpreadsheet, Trash2, Upload, CheckCircle2 } from "lucide-react";
 import type { ReviewJob } from "@sold-out-manager/shared";
 import { getManufacturerRule } from "../lib/manufacturers";
+import { parseCsv } from "../lib/productImport";
 import { deleteJobFile, listJobFiles, saveJobFile, type StoredJobFile } from "../lib/jobStore";
 
+type CsvPreview = { headers: string[]; sample: string[][]; rows: number };
 export function StockListUploads({ jobs }: { jobs: ReviewJob[] }) {
   const [jobId, setJobId] = useState("");
   const [files, setFiles] = useState<StoredJobFile[]>([]);
+  const [previews, setPreviews] = useState<Record<string, CsvPreview>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const job = jobs.find(item => item.id === jobId) ?? jobs[0];
@@ -17,33 +20,62 @@ export function StockListUploads({ jobs }: { jobs: ReviewJob[] }) {
   useEffect(() => { if (job && !jobId) setJobId(job.id); }, [job, jobId]);
   useEffect(() => {
     if (!job) { setFiles([]); return; }
-    listJobFiles(job.id).then(setFiles).catch(reason => setError(reason instanceof Error ? reason.message : "Could not load uploaded files."));
+    let active = true;
+    listJobFiles(job.id).then(async loaded => {
+      if (!active) return;
+      setFiles(loaded);
+      const entries = await Promise.all(loaded.filter(file => file.format === "CSV").map(async file => {
+        try {
+          const rows = parseCsv(await file.blob.text());
+          const headers = (rows[0] ?? []).map((value, i) => (i === 0 ? value.replace(/^\uFEFF/, "") : value).trim());
+          return [file.id, { headers, sample: rows.slice(1, 4), rows: Math.max(0, rows.length - 1) }] as const;
+        } catch { return [file.id, { headers: [], sample: [], rows: 0 }] as const; }
+      }));
+      if (active) setPreviews(Object.fromEntries(entries));
+    }).catch(reason => setError(reason instanceof Error ? reason.message : "Could not load uploaded files."));
+    return () => { active = false; };
   }, [job?.id]);
 
   async function handleUpload(requirementId: string, format: "CSV" | "XLSX", file?: File) {
     if (!file || !job) return;
     setError("");
-    const extension = file.name.split(".").pop()?.toLowerCase();
-    if (extension !== format.toLowerCase()) { setError(`This upload requires a ${format} file.`); return; }
-    if (file.size === 0) { setError("The selected file is empty."); return; }
+    if (file.name.split(".").pop()?.toLowerCase() !== format.toLowerCase()) { setError(`This upload requires a ${format} file.`); return; }
+    if (!file.size) { setError("The selected file is empty."); return; }
     if (file.size > 25 * 1024 * 1024) { setError("Stock-list files must be 25 MB or smaller."); return; }
+    let preview: CsvPreview | undefined;
+    if (format === "CSV") {
+      try {
+        const rows = parseCsv(await file.text());
+        if (rows.length < 2) throw new Error("The CSV must contain a header row and at least one data row.");
+        const headers = rows[0].map((value, i) => (i === 0 ? value.replace(/^\uFEFF/, "") : value).trim());
+        if (headers.some(value => !value) || new Set(headers).size !== headers.length) throw new Error("The CSV contains blank or duplicate column headings.");
+        preview = { headers, sample: rows.slice(1, 4), rows: rows.length - 1 };
+      } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not read this CSV."); return; }
+    }
     setBusy(true);
     try {
-      const existing = currentFiles.find(item => item.requirementId === requirementId);
-      if (existing) await deleteJobFile(existing.id);
       const stored: StoredJobFile = {
-        id: crypto.randomUUID(), jobId: job.id, requirementId, fileName: file.name,
+        id: `${job.id}:${requirementId}`, jobId: job.id, requirementId, fileName: file.name,
         format, size: file.size, uploadedAt: new Date().toISOString(), blob: file,
-        validationStatus: "AWAITING_VALIDATION"
+        validationStatus: "AWAITING_VALIDATION", headers: preview?.headers
       };
       await saveJobFile(stored);
-      setFiles(current => [...current.filter(item => !(item.jobId === job.id && item.requirementId === requirementId)), stored]);
+      setFiles(current => [...current.filter(item => item.id !== stored.id), stored]);
+      if (preview) setPreviews(current => ({ ...current, [stored.id]: preview! }));
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not save the file."); }
     finally { setBusy(false); }
   }
 
+  async function updateMapping(file: StoredJobFile, field: "codeColumn" | "quantityColumn", value: string) {
+    const updated = { ...file, [field]: value || undefined };
+    const requirement = requirements.find(item => item.id === file.requirementId);
+    updated.validationStatus = updated.codeColumn && (!requirement?.requiresQuantityColumn || updated.quantityColumn) ? "MAPPED" : "AWAITING_VALIDATION";
+    try { await saveJobFile(updated); setFiles(current => current.map(item => item.id === file.id ? updated : item)); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "Could not save the column mapping."); }
+  }
+
   async function removeFile(file: StoredJobFile) {
-    try { await deleteJobFile(file.id); setFiles(current => current.filter(item => item.id !== file.id)); }
+    try { await deleteJobFile(file.id); setFiles(current => current.filter(item => item.id !== file.id)); setPreviews(current => { const next = { ...current }; delete next[file.id]; return next; }); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "Could not remove the file."); }
   }
 
@@ -51,21 +83,28 @@ export function StockListUploads({ jobs }: { jobs: ReviewJob[] }) {
   return <section className="panel stock-upload-panel">
     <div className="panel-title-row"><div><div className="eyebrow">MILESTONE 3 · STOCK-LIST INTAKE</div><h2>Supplier stock-list uploads</h2></div><span className="step-label">LOCAL FILES</span></div>
     <p className="panel-copy">Attach the stock lists needed for a saved manufacturer job. Originals are kept in this browser profile. Uploading does not start supplier checks or change Shopify.</p>
-    <label className="stock-job-select">Review job
-      <select value={job?.id ?? ""} onChange={event => setJobId(event.target.value)}>
-        {jobs.map(item => <option key={item.id} value={item.id}>{item.manufacturer} · {item.totalProducts} products · {item.status}</option>)}
-      </select>
-    </label>
+    <label className="stock-job-select">Review job<select value={job?.id ?? ""} onChange={event => setJobId(event.target.value)}>{jobs.map(item => <option key={item.id} value={item.id}>{item.manufacturer} · {item.totalProducts} products · {item.status}</option>)}</select></label>
     {!requirements.length ? <p className="empty-state">This manufacturer has no stock-list upload requirement in the current pilot rules.</p> : <div className="stock-requirements">
       {requirements.map(requirement => {
         const uploaded = currentFiles.find(file => file.requirementId === requirement.id);
+        const preview = uploaded ? previews[uploaded.id] : undefined;
         return <div className="stock-requirement" key={requirement.id}>
           <div className="stock-requirement-info"><strong>{requirement.label}</strong><span>{requirement.format} · {requirement.required ? "Required" : "Optional"}</span><small>{requirement.validationNote}</small></div>
-          {uploaded ? <div className="stock-file"><FileSpreadsheet size={17}/><div><strong>{uploaded.fileName}</strong><small>{(uploaded.size / 1024).toFixed(1)} KB · Saved locally · Validation pending</small></div><button className="quiet-button" onClick={() => removeFile(uploaded)} aria-label={`Remove ${uploaded.fileName}`}><Trash2 size={14}/></button></div> : <label className="upload-button stock-file-picker"><Upload size={15}/>{busy ? "Saving…" : `Choose ${requirement.format} file`}<input type="file" accept={requirement.format === "CSV" ? ".csv,text/csv" : ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"} disabled={busy} onChange={event => { void handleUpload(requirement.id, requirement.format, event.target.files?.[0]); event.target.value = ""; }}/></label>}
+          {uploaded ? <div className="stock-upload-detail">
+            <div className="stock-file"><FileSpreadsheet size={17}/><div><strong>{uploaded.fileName}</strong><small>{(uploaded.size / 1024).toFixed(1)} KB · {uploaded.validationStatus === "MAPPED" ? "Columns mapped" : "Mapping required"}</small></div><button className="quiet-button" onClick={() => removeFile(uploaded)} aria-label={`Remove ${uploaded.fileName}`}><Trash2 size={14}/></button></div>
+            {uploaded.format === "CSV" && preview && <div className="stock-mapping">
+              <div className="stock-preview-summary">{preview.rows.toLocaleString()} data rows · {preview.headers.length} columns detected</div>
+              <label>Product code / SKU column<select value={uploaded.codeColumn ?? ""} onChange={event => void updateMapping(uploaded, "codeColumn", event.target.value)}><option value="">Select column…</option>{preview.headers.map(header => <option key={header} value={header}>{header}</option>)}</select></label>
+              {requirement.requiresQuantityColumn && <label>Quantity column<select value={uploaded.quantityColumn ?? ""} onChange={event => void updateMapping(uploaded, "quantityColumn", event.target.value)}><option value="">Select column…</option>{preview.headers.map(header => <option key={header} value={header}>{header}</option>)}</select></label>}
+              {preview.sample.length > 0 && <div className="stock-sample"><strong>Sample rows</strong>{preview.sample.map((row, index) => <div key={index}>{row.map((value, i) => <span key={i}><b>{preview.headers[i] || `Column ${i+1}`}:</b> {value || "—"}</span>)}</div>)}</div>}
+              {uploaded.validationStatus === "MAPPED" && <div className="stock-mapped"><CheckCircle2 size={14}/> Required columns mapped. Content matching has not yet been run.</div>}
+            </div>}
+            {uploaded.format === "XLSX" && <div className="import-hint">Workbook retained. XLSX parsing and column mapping remain pending a real Oxford Diecast sample.</div>}
+          </div> : <label className="upload-button stock-file-picker"><Upload size={15}/>{busy ? "Saving…" : `Choose ${requirement.format} file`}<input type="file" accept={requirement.format === "CSV" ? ".csv,text/csv" : ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"} disabled={busy} onChange={event => { void handleUpload(requirement.id, requirement.format, event.target.files?.[0]); event.target.value = ""; }}/></label>}
         </div>;
       })}
     </div>}
     {error && <div className="import-error"><AlertTriangle size={15}/>{error}</div>}
-    <div className="import-hint">Files are stored locally with the job. Header/column validation and XLSX parsing are deliberately not marked complete until the supplier formats are confirmed.</div>
+    <div className="import-hint">Column mapping is saved with the job. Mapping alone does not confirm product matches or supplier availability.</div>
   </section>;
 }
