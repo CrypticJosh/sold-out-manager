@@ -39,7 +39,7 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
 
   useEffect(() => {
     let active = true;
-    const refresh = () => listSupplierEvidence(job.id).then(items => { if (active) setEvidence(items.sort((a,b) => b.recordedAt.localeCompare(a.recordedAt))); });
+    const refresh = () => listSupplierEvidence(job.id).then(items => { if (active) setEvidence(items.sort((a,b) => b.recordedAt.localeCompare(a.recordedAt))); }).catch(reason => { if (active) setError(reason instanceof Error ? reason.message : "Could not refresh supplier evidence."); });
     refresh();
     const handleEvidenceUpdated = () => { void refresh(); };
     window.addEventListener("som-supplier-evidence-updated", handleEvidenceUpdated);
