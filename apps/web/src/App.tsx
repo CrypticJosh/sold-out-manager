@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import { parseShopifyExport, type ImportDisposition, type ImportResult } from "./lib/productImport";
 import { clearImport, loadImport, saveImport } from "./lib/jobStore";
+import { pingBrowserConnector } from "./lib/connectorClient";
 
 type Theme = "dark" | "light";
 type Filter = "ALL" | ImportDisposition;
@@ -50,6 +51,7 @@ function App() {
   const [result, setResult] = useState<ImportResult | null>(null);
   const [importError, setImportError] = useState("");
   const [storageError, setStorageError] = useState("");
+  const [connectorConnected, setConnectorConnected] = useState(false);
   const [importing, setImporting] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [filter, setFilter] = useState<Filter>("ELIGIBLE");
@@ -67,6 +69,9 @@ function App() {
   useEffect(() => {
     loadImport().then(saved => { if (saved) setResult(saved); })
       .catch(error => setStorageError(error instanceof Error ? error.message : "Could not restore local data."));
+    let active = true;
+    pingBrowserConnector().then(connected => { if (active) setConnectorConnected(connected); });
+    return () => { active = false; };
   }, []);
 
   async function handleFile(file?: File) {
@@ -116,7 +121,7 @@ function App() {
         <a className="nav-item" href="#workflow"><Workflow size={17} />Workflow</a>
       </nav>
       <div className="sidebar-bottom">
-        <div className="connection"><span className="status-dot" />Local workspace ready</div>
+        <div className="connection" title={connectorConnected ? "The browser extension handshake succeeded." : "Install or enable the Sold Out Manager Connector extension to enable browser integration."}><span className="status-dot" />{connectorConnected ? "Browser connector connected" : "Browser connector not detected"}</div>
         <a className="nav-item help-link" href="https://github.com/CrypticJosh/sold-out-manager#readme" target="_blank" rel="noreferrer"><CircleHelp size={17} />Help & guidance</a>
         <div className="version">VERSION 0.3.0 · PRODUCT IMPORT</div>
       </div>
