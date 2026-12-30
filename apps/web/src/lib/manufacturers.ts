@@ -234,7 +234,6 @@ export function isSupplierProductCodeMatch(
   // Gaugemaster's Kato catalogue uses an internal K-prefixed SKU while
   // showing the unprefixed manufacturer code in search results.
   if (rule?.id !== "kato" || supplierId !== "gaugemaster") return false;
-  return expected.startsWith("800-")
-    ? displayed === `KSPARE ${expected.slice(4)}`
-    : displayed === `K${expected}`;
+  return displayed === `K${expected}` ||
+    (expected.startsWith("800-") && displayed === `KSPARE ${expected.slice(4)}`);
 }

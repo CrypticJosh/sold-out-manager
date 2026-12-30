@@ -56,8 +56,10 @@ describe("isSupplierProductCodeMatch", () => {
     expect(isSupplierProductCodeMatch("K10-008A", "10-008A", kato, "gaugemaster")).toBe(true);
   });
 
-  it("accepts the K-prefixed Kato spare SKU for an 800-series Shopify code", () => {
+  it("accepts K-prefixed Kato spare SKUs for 800-series Shopify codes", () => {
     expect(isSupplierProductCodeMatch("KSPARE Z01-0716", "800-Z01-0716", kato, "gaugemaster")).toBe(true);
+    expect(isSupplierProductCodeMatch("K800-Z01-0716", "800-Z01-0716", kato, "gaugemaster")).toBe(true);
+    expect(isSupplierProductCodeMatch("K800-74501F", "800-74501F", kato, "gaugemaster")).toBe(true);
   });
 
   it("does not apply Kato spare aliases to other manufacturers", () => {
