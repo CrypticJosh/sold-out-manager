@@ -82,9 +82,9 @@ function resolveExactSearchResult(expectedCode) {
     if (!anchor?.href) return;
     let url;
     try { url = new URL(anchor.href); } catch { return; }
-    if (url.protocol !== "https:" || !allowedHosts.has(url.hostname) || /catalogsearch\\/result/i.test(url.pathname)) return;
+    if (url.protocol !== "https:" || !allowedHosts.has(url.hostname) || /catalogsearch\/result/i.test(url.pathname)) return;
     url.hash = "";
-    const label = String(anchor.innerText || anchor.getAttribute("title") || contextText || "").replace(/\\s+/g, " ").trim().slice(0, 220);
+    const label = String(anchor.innerText || anchor.getAttribute("title") || contextText || "").replace(/\s+/g, " ").trim().slice(0, 220);
     matches.set(url.href, { url: url.href, label });
   };
   // Magento commonly renders image and title links as siblings. Search a
