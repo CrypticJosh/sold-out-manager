@@ -15,6 +15,7 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
   const [sku, setSku] = useState(products[0]?.sku ?? "");
   const [supplierId, setSupplierId] = useState(rule?.supplierSteps[0]?.id ?? "");
   const [matchedCode, setMatchedCode] = useState(products[0]?.sku ?? "");
+  const [codeVerified, setCodeVerified] = useState(false);
   const [availability, setAvailability] = useState<SupplierAvailability>("AVAILABLE");
   const [rawAvailability, setRawAvailability] = useState("");
   const [productUrl, setProductUrl] = useState("");
@@ -41,7 +42,7 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
     return () => { active = false; };
   }, [job.id]);
 
-  useEffect(() => { setMatchedCode(sku); }, [sku]);
+  useEffect(() => { setMatchedCode(sku); setCodeVerified(false); }, [sku]);
   useEffect(() => {
     setSku(products[0]?.sku ?? "");
     setSupplierId(rule?.supplierSteps[0]?.id ?? "");
@@ -91,6 +92,8 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
   async function recordEvidence(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedSupplier || !sku.trim() || !rawAvailability.trim()) return;
+    if (matchedCode.trim() !== sku.trim()) { setError("The supplier product code must exactly match the Shopify SKU before saving evidence."); return; }
+    if (!codeVerified) { setError("Confirm that you have visually checked the exact product code on the supplier page."); return; }
     setSaving(true); setError("");
     const item: StoredSupplierEvidence = {
       id: crypto.randomUUID(), jobId: job.id, recordedAt: new Date().toISOString(), recordedBy: "MANUAL",
@@ -149,17 +152,18 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
         </button>
       </div>
       {managedTabId !== null && <div className="supplier-tab-actions"><span>Managed supplier tab · #{managedTabId}</span><button className="quiet-button" type="button" disabled={tabBusy} onClick={handleActivateSupplierTab}>Switch to tab</button><button className="quiet-button" type="button" disabled={tabBusy} onClick={handleCloseSupplierTab}>Close tab</button><button className="quiet-button" type="button" disabled={tabBusy} onClick={handleInspectGaugemaster}>Inspect Gaugemaster page</button></div>}
-      {pageInspection && <div className="supplier-page-inspection" aria-live="polite"><strong>{pageInspection.productName || pageInspection.pageTitle || "Gaugemaster page"}</strong><small>Detected codes: {pageInspection.codeCandidates.length ? pageInspection.codeCandidates.join(", ") : "None detected"}</small><small>Availability wording: {pageInspection.availabilityText || "No stock wording detected"}</small><small>{pageInspection.structuredProductFound ? "Structured product data found" : "No structured product data found"}</small><small>{pageInspection.note}</small><div className="supplier-inspection-actions"><button className="quiet-button" type="button" onClick={() => { if (pageInspection.codeCandidates[0]) setMatchedCode(pageInspection.codeCandidates[0]); if (pageInspection.availabilityText) setRawAvailability(pageInspection.availabilityText); setProductUrl(pageInspection.url); }}>Copy findings into evidence form</button><a href={pageInspection.url} target="_blank" rel="noreferrer">Open inspected page</a></div></div>}
+      {pageInspection && <div className="supplier-page-inspection" aria-live="polite"><strong>{pageInspection.productName || pageInspection.pageTitle || "Gaugemaster page"}</strong><small>Detected codes: {pageInspection.codeCandidates.length ? pageInspection.codeCandidates.join(", ") : "None detected"}</small><small>Availability wording: {pageInspection.availabilityText || "No stock wording detected"}</small><small>{pageInspection.structuredProductFound ? "Structured product data found" : "No structured product data found"}</small><small>{pageInspection.note}</small><div className="supplier-inspection-actions"><button className="quiet-button" type="button" onClick={() => { if (pageInspection.codeCandidates[0]) { setMatchedCode(pageInspection.codeCandidates[0]); setCodeVerified(false); } if (pageInspection.availabilityText) setRawAvailability(pageInspection.availabilityText); setProductUrl(pageInspection.url); }}>Copy findings into evidence form</button><a href={pageInspection.url} target="_blank" rel="noreferrer">Open inspected page</a></div></div>}
       {tabMessage && <p className="import-hint" role="status">{tabMessage}</p>}
     </div>
     <form className="evidence-entry-form" onSubmit={recordEvidence}>
       <label>Product SKU<select value={sku} onChange={event => setSku(event.target.value)} required>{products.map((product,index) => <option key={product.rowNumber + ":" + index} value={product.sku}>{product.sku || "(blank SKU)"}</option>)}</select></label>
       <label>Supplier step<select value={supplierId} onChange={event => setSupplierId(event.target.value)} required>{rule.supplierSteps.map(step => <option key={step.id} value={step.id}>{step.name}</option>)}</select></label>
-      <label>Code shown by supplier<input value={matchedCode} onChange={event => setMatchedCode(event.target.value)} placeholder="Exact supplier product code"/></label>
+      <label>Code shown by supplier<input value={matchedCode} onChange={event => { setMatchedCode(event.target.value); setCodeVerified(false); }} placeholder="Exact supplier product code"/></label>
+      <label className="evidence-code-confirmation"><input type="checkbox" checked={codeVerified} onChange={event => setCodeVerified(event.target.checked)} /> I have visually verified that the supplier code exactly matches the Shopify SKU.</label>
       <label>Observed availability<select value={availability} onChange={event => setAvailability(event.target.value as SupplierAvailability)}>{AVAILABILITY.map(value => <option key={value} value={value}>{value.replaceAll("_"," ")}</option>)}</select></label>
       <label className="evidence-wide">Raw supplier wording<input value={rawAvailability} onChange={event => setRawAvailability(event.target.value)} placeholder="e.g. In stock, Out of stock, Available to order" required/></label>
       <label className="evidence-wide">Product URL (optional)<input type="url" value={productUrl} onChange={event => setProductUrl(event.target.value)} placeholder="https://…"/></label>
-      <div className="evidence-form-actions"><span>Recorded as manual evidence</span><button className="primary-button" type="submit" disabled={saving || !rawAvailability.trim()}>{saving ? "Saving…" : "Save evidence"}</button></div>
+      <div className="evidence-form-actions"><span>Recorded as manual evidence</span><button className="primary-button" type="submit" disabled={saving || !rawAvailability.trim() || !codeVerified || matchedCode.trim() !== sku.trim()}>{saving ? "Saving…" : "Save evidence"}</button></div>
     </form>
     <div className={"supplier-sequence-status sequence-" + sequenceDecision.status.toLowerCase()}>
       <div className="eyebrow">ORDERED SUPPLIER WORKFLOW</div>
