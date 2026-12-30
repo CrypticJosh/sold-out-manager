@@ -12,7 +12,7 @@ export interface StoredJobFile {
   jobId: string;
   requirementId: string;
   fileName: string;
-  format: "CSV" | "XLSX";
+  format: "CSV" | "XLS";
   size: number;
   uploadedAt: string;
   blob: Blob;
