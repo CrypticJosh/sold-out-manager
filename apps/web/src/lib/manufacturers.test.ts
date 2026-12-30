@@ -1,13 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { getManufacturerRule, INITIAL_MANUFACTURER_RULES, validateManufacturerRegistry } from "./manufacturers";
+import { getManufacturerRule, getSupplierProductCode, INITIAL_MANUFACTURER_RULES, validateManufacturerRegistry } from "./manufacturers";
 
 describe("initial manufacturer rule registry", () => {
   it("contains the ten agreed pilot manufacturers in the documented pilot sequence", () => {
     expect(INITIAL_MANUFACTURER_RULES.map(rule => rule.name)).toEqual([
       "Kato", "Lionheart", "Oxford Diecast", "Oxford Rail", "Rapido Trains UK",
-      "Scalextric", "Scenecraft", "Cavalex Models", "Revolution Trains", "Heljan"
+      "Scalextric", "Scenecraft", "Cavalex Models", "Revolution Trains", "Heljan", "Dapol"
     ]);
     expect(validateManufacturerRegistry()).toEqual([]);
+  });
+
+  it("normalises brand prefixes without changing the canonical Shopify SKU", () => {
+    expect(getSupplierProductCode("DAP-12345", getManufacturerRule("dapol"), "gaugemaster")).toBe("12345");
+    expect(getSupplierProductCode("LHT-LHT-12345", getManufacturerRule("lionheart"), "gaugemaster")).toBe("LHT-12345");
+    expect(getSupplierProductCode("LHT-12345", getManufacturerRule("lionheart"), "gaugemaster")).toBe("LHT-12345");
+    expect(getSupplierProductCode("RAP-12345", getManufacturerRule("rapido-trains-uk"), "rapido-order-portal")).toBe("12345");
+    expect(getSupplierProductCode("ACC-ACC12345", getManufacturerRule("accurascale"), "when-its-gone")).toBe("ACC12345");
   });
 
   it("keeps When it's gone, it's gone manufacturers on a single supplier path", () => {
