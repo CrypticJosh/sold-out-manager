@@ -3,7 +3,7 @@ import type { ReviewJob, SupplierAvailability } from "@sold-out-manager/shared";
 import { getManufacturerRule, getSupplierProductCode, isSupplierProductCodeMatch } from "../lib/manufacturers";
 import { buildSupplierRunPlan } from "../lib/supplierRunPlan";
 import { listSupplierEvidence, saveSupplierEvidence, loadBatchCheckpoint, saveBatchCheckpoint, type BatchCheckpoint, type StoredSupplierEvidence } from "../lib/jobStore";
-import { closeSupplierTab, searchGaugemasterBySku } from "../lib/connectorClient";
+import { closeSupplierTabsForHost, listSupplierTabs, searchGaugemasterBySku } from "../lib/connectorClient";
 
 function classifyWording(value: string): SupplierAvailability {
   const text = value.toLowerCase();
@@ -63,7 +63,7 @@ export function GaugemasterBulkChecker({ job, onEvidenceSaved }: { job: ReviewJo
       const currentQueue = buildSupplierRunPlan(products, rule, existing.map(item => item.result)).items.filter(item => item.action === "LIVE_SITE" && item.step?.id === "gaugemaster");
       const currentQueueSkus = currentQueue.map(item => item.sku);
       if (current.queueSkus?.join("\\n") !== currentQueueSkus.join("\\n")) current = { ...current, nextIndex: 0, total: currentQueue.length, queueSkus: currentQueueSkus };
-      let tabId = current.tabId ?? undefined;
+      let tabId = current.tabId ?? undefined;\n      if (tabId === undefined) {\n        const managed = await listSupplierTabs();\n        tabId = managed.tabs?.find(tab => /^(www\\.)?gaugemastertrade\\.com$/i.test(new URL(tab.url).hostname))?.tabId;\n      }
       for (let index = current.nextIndex; index < currentQueue.length; index += 1) {
         if (pauseRequested.current) break;
         const queued = currentQueue[index];
