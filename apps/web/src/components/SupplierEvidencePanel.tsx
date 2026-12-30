@@ -4,7 +4,7 @@ import type { ReviewJob } from "@sold-out-manager/shared";
 import { getManufacturerRule } from "../lib/manufacturers";
 import { resolveSupplierSequence } from "../lib/supplierSequence";
 import { deleteSupplierEvidence, listSupplierEvidence, saveSupplierEvidence, type StoredSupplierEvidence } from "../lib/jobStore";
-import { activateSupplierTab, closeSupplierTab, listSupplierTabs, openSupplierTab } from "../lib/connectorClient";
+import { activateSupplierTab, closeSupplierTab, inspectGaugemasterTab, listSupplierTabs, openSupplierTab } from "../lib/connectorClient";
 
 const AVAILABILITY: SupplierAvailability[] = ["AVAILABLE", "UNAVAILABLE", "AVAILABLE_TO_ORDER", "NOT_FOUND", "AMBIGUOUS", "CHECK_FAILED"];
 
@@ -24,6 +24,7 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
   const [managedTabId, setManagedTabId] = useState<number | null>(null);
   const [tabBusy, setTabBusy] = useState(false);
   const [tabMessage, setTabMessage] = useState("");
+  const [pageInspection, setPageInspection] = useState<Awaited<ReturnType<typeof inspectGaugemasterTab>>["inspection"]>(undefined);
 
   useEffect(() => {
     let active = true;
@@ -70,7 +71,7 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
     setTabBusy(false);
   }
 
-  async function handleCloseSupplierTab() {
+  async function handleInspectGaugemaster() {\n    setTabBusy(true); setTabMessage(""); setPageInspection(undefined);\n    const response = await inspectGaugemasterTab(managedTabId ?? undefined);\n    if (response.ok && response.inspection) { setPageInspection(response.inspection); setTabMessage("Page inspected. Check the detected details before recording any evidence."); }\n    else setTabMessage(response.error || "Could not inspect the Gaugemaster page.");\n    setTabBusy(false);\n  }\n\n  async function handleCloseSupplierTab() {
     if (managedTabId === null) return;
     setTabBusy(true); setTabMessage("");
     const response = await closeSupplierTab(managedTabId);
@@ -139,7 +140,7 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
           {tabBusy ? "Opening…" : "Open supplier tab"}
         </button>
       </div>
-      {managedTabId !== null && <div className="supplier-tab-actions"><span>Managed supplier tab · #{managedTabId}</span><button className="quiet-button" type="button" disabled={tabBusy} onClick={handleActivateSupplierTab}>Switch to tab</button><button className="quiet-button" type="button" disabled={tabBusy} onClick={handleCloseSupplierTab}>Close tab</button></div>}
+      {managedTabId !== null && <div className="supplier-tab-actions"><span>Managed supplier tab · #{managedTabId}</span><button className="quiet-button" type="button" disabled={tabBusy} onClick={handleActivateSupplierTab}>Switch to tab</button><button className="quiet-button" type="button" disabled={tabBusy} onClick={handleCloseSupplierTab}>Close tab</button><button className="quiet-button" type="button" disabled={tabBusy} onClick={handleInspectGaugemaster}>Inspect Gaugemaster page</button></div>}\n      {pageInspection && <div className="supplier-page-inspection" aria-live="polite"><strong>{pageInspection.productName || pageInspection.pageTitle || "Gaugemaster page"}</strong><small>Detected codes: {pageInspection.codeCandidates.length ? pageInspection.codeCandidates.join(", ") : "None detected"}</small><small>Availability wording: {pageInspection.availabilityText || "No stock wording detected"}</small><small>{pageInspection.structuredProductFound ? "Structured product data found" : "No structured product data found"}</small><small>{pageInspection.note}</small><a href={pageInspection.url} target="_blank" rel="noreferrer">Open inspected page</a></div>}
       {tabMessage && <p className="import-hint" role="status">{tabMessage}</p>}
     </div>
     <form className="evidence-entry-form" onSubmit={recordEvidence}>
