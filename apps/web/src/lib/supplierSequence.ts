@@ -9,8 +9,9 @@ export type SupplierSequenceDecision =
 
 /**
  * Resolves the next action in a manufacturer's ordered supplier chain.
- * Only an exact-code, confirmed AVAILABLE or UNAVAILABLE result can advance
- * the sequence. Technical failures and inconclusive outcomes always stop it.
+ * Exact-code results can advance the sequence. Explicit no-match fallbacks
+ * are accepted only where the manufacturer step configures that behaviour.
+ * Technical failures and inconclusive outcomes always stop it.
  * This function plans the next action; it does not browse or contact suppliers.
  */
 export function resolveSupplierSequence(
@@ -56,8 +57,8 @@ export function resolveSupplierSequence(
     }
 
     const expectedSupplierCode = expectedCodeForSupplier(step.id).trim();
-    const confirmedNoExactGaugemasterResult = result.matchType === "NO_EXACT_RESULT" && step.id === "gaugemaster" && result.availability === "UNAVAILABLE";
-    if (result.sku.trim() !== code || (!confirmedNoExactGaugemasterResult && (!result.matchedCode || !isSupplierCodeMatch(result.matchedCode, expectedSupplierCode, step.id)))) {
+    const confirmedNoExactFallback = result.matchType === "NO_EXACT_RESULT" && result.availability === "UNAVAILABLE" && ((step.id === "gaugemaster" && step.method === "LIVE_SITE") || (step.method === "STOCK_LIST" && step.missingCodeMeansFallback === true));
+    if (result.sku.trim() !== code || (!confirmedNoExactFallback && (!result.matchedCode || !isSupplierCodeMatch(result.matchedCode, expectedSupplierCode, step.id)))) {
       return { status: "MANUAL_REVIEW", result, explanation: `The product code returned by ${step.name} does not exactly match the expected supplier code ${expectedSupplierCode} for Shopify SKU ${code}.` };
     }
     if (result.supplierId !== step.id) {

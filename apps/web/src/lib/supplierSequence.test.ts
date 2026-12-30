@@ -96,6 +96,28 @@ describe("ordered supplier sequence", () => {
     expect(resolveSupplierSequence("SKU-1", steps, [invalid])).toMatchObject({ status: "MANUAL_REVIEW" });
   });
 
+  it("advances after a missing stock-list code only when the step explicitly allows fallback", () => {
+    const missing = result({
+      supplierId: "hornby-stock-list",
+      supplierName: "Hornby stock list",
+      matchedCode: null,
+      availability: "UNAVAILABLE",
+      matchType: "NO_EXACT_RESULT"
+    });
+    const configured: SupplierStep[] = [
+      { id: "hornby-stock-list", name: "Hornby stock list", method: "STOCK_LIST", missingCodeMeansFallback: true },
+      { id: "scalextric-site", name: "Scalextric", method: "LIVE_SITE" }
+    ];
+    const unconfigured: SupplierStep[] = [
+      { id: "hornby-stock-list", name: "Hornby stock list", method: "STOCK_LIST" },
+      { id: "scalextric-site", name: "Scalextric", method: "LIVE_SITE" }
+    ];
+    expect(resolveSupplierSequence("SKU-1", configured, [missing])).toMatchObject({
+      status: "CHECK_SUPPLIER", nextStep: { id: "scalextric-site" }
+    });
+    expect(resolveSupplierSequence("SKU-1", unconfigured, [missing])).toMatchObject({ status: "MANUAL_REVIEW" });
+  });
+
   it("flags out-of-order supplier evidence", () => {
     const second = result({ supplierId: "second", supplierName: "Second supplier" });
     expect(resolveSupplierSequence("SKU-1", steps, [second])).toMatchObject({ status: "MANUAL_REVIEW" });

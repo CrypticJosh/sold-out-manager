@@ -4,8 +4,9 @@ import type { ReviewJob } from "@sold-out-manager/shared";
 import { getManufacturerRule, getSupplierProductCode } from "../lib/manufacturers";
 import { parseCsv } from "../lib/productImport";
 import { readXls } from "xls-reader";
-import { deleteJobFile, listJobFiles, saveJobFile, type StoredJobFile } from "../lib/jobStore";
+import { deleteJobFile, listJobFiles, saveJobFile, saveSupplierEvidence, type StoredJobFile } from "../lib/jobStore";
 import { matchProductRowsToStockList, type StockListMatch } from "../lib/stockListMatch";
+import { createStockListEvidence } from "../lib/stockListEvidence";
 
 type SheetPreview = { sheetName: string; headers: string[]; sample: string[][]; rows: number };
 
@@ -46,6 +47,8 @@ export function StockListUploads({ jobs }: { jobs: ReviewJob[] }) {
   const [matchResults, setMatchResults] = useState<Record<string, StockListMatch[]>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [savingEvidenceId, setSavingEvidenceId] = useState<string | null>(null);
+  const [evidenceMessages, setEvidenceMessages] = useState<Record<string, string>>({});
   const [jobFileSummaries, setJobFileSummaries] = useState<Record<string, StoredJobFile[]>>({});
   const job = jobs.find(item => item.id === jobId) ?? jobs[0];
   const rule = job?.manufacturerId ? getManufacturerRule(job.manufacturerId) : undefined;
@@ -139,6 +142,26 @@ export function StockListUploads({ jobs }: { jobs: ReviewJob[] }) {
     catch (reason) { setError(reason instanceof Error ? reason.message : "Could not save the column mapping."); }
   }
 
+  async function saveMatchEvidence(file: StoredJobFile, matches: StockListMatch[]) {
+    if (!job || !rule) return;
+    setSavingEvidenceId(file.id); setError("");
+    try {
+      const items = createStockListEvidence({
+        jobId: job.id, requirementId: file.requirementId, fileName: file.fileName,
+        uploadedAt: file.uploadedAt, rule, matches
+      });
+      if (!items.length) {
+        setEvidenceMessages(current => ({ ...current, [file.id]: "No outcomes have configured stock meaning to save. Review the comparison; no evidence was created." }));
+        return;
+      }
+      for (const item of items) await saveSupplierEvidence(item);
+      setEvidenceMessages(current => ({ ...current, [file.id]: `Saved or refreshed ${items.length.toLocaleString()} stock-list evidence records.` }));
+      window.dispatchEvent(new Event("som-supplier-evidence-updated"));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not save stock-list evidence.");
+    } finally { setSavingEvidenceId(null); }
+  }
+
   async function removeFile(file: StoredJobFile) {
     try { await deleteJobFile(file.id); setFiles(current => current.filter(item => item.id !== file.id)); setJobFileSummaries(current => ({ ...current, [file.jobId]: (current[file.jobId] ?? []).filter(item => item.id !== file.id) })); setPreviews(current => { const next = { ...current }; delete next[file.id]; return next; }); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "Could not remove the file."); }
@@ -186,7 +209,7 @@ export function StockListUploads({ jobs }: { jobs: ReviewJob[] }) {
                   const count = matchResults[uploaded.id].filter(item => item.status === status).length;
                   return count ? <span key={status}><strong>{count}</strong> {status.replaceAll("_", " ").toLowerCase()}</span> : null;
                 })}</div>
-                <div className="stock-match-actions"><span>{matchResults[uploaded.id].length.toLocaleString()} product results</span><button className="quiet-button" onClick={() => exportMatchEvidence(uploaded, matchResults[uploaded.id], job.manufacturer)}><ArrowDownToLine size={14}/>Export match evidence</button></div>
+                <div className="stock-match-actions"><span>{matchResults[uploaded.id].length.toLocaleString()} product results</span><div><button className="quiet-button" onClick={() => exportMatchEvidence(uploaded, matchResults[uploaded.id], job.manufacturer)}><ArrowDownToLine size={14}/>Export match evidence</button><button className="primary-button" disabled={savingEvidenceId === uploaded.id} onClick={() => void saveMatchEvidence(uploaded, matchResults[uploaded.id])}>{savingEvidenceId === uploaded.id ? "Saving…" : "Save configured evidence"}</button></div></div>{evidenceMessages[uploaded.id] && <p className="import-hint" role="status">{evidenceMessages[uploaded.id]}</p>}
                 <div className="stock-match-table-wrap"><table className="stock-match-table"><thead><tr><th>SKU</th><th>Result</th><th>Quantity</th><th>Explanation</th></tr></thead><tbody>
                   {matchResults[uploaded.id].map((item, index) => <tr key={item.sku + ":" + index}><td>{item.sku}</td><td><span className={"match-status match-" + item.status.toLowerCase()}>{item.status.replaceAll("_", " ")}</span></td><td>{item.quantity ?? "—"}</td><td>{item.explanation}</td></tr>)}
                 </tbody></table></div>
