@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { SupplierAvailability } from "@sold-out-manager/shared";
 import type { ReviewJob } from "@sold-out-manager/shared";
 import { getManufacturerRule } from "../lib/manufacturers";
+import { resolveSupplierSequence } from "../lib/supplierSequence";
 import { deleteSupplierEvidence, listSupplierEvidence, saveSupplierEvidence, type StoredSupplierEvidence } from "../lib/jobStore";
 
 const AVAILABILITY: SupplierAvailability[] = ["AVAILABLE", "UNAVAILABLE", "AVAILABLE_TO_ORDER", "NOT_FOUND", "AMBIGUOUS", "CHECK_FAILED"];
@@ -33,6 +34,7 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
   }, [job.id]);
 
   const productEvidence = useMemo(() => evidence.filter(item => item.result.sku === sku), [evidence, sku]);
+  const sequenceDecision = useMemo(() => resolveSupplierSequence(sku, rule?.supplierSteps ?? [], productEvidence.map(item => item.result)), [sku, rule, productEvidence]);
   const selectedSupplier = rule?.supplierSteps.find(step => step.id === supplierId);
 
   async function recordEvidence(event: React.FormEvent<HTMLFormElement>) {
@@ -82,6 +84,12 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
       <label className="evidence-wide">Product URL (optional)<input type="url" value={productUrl} onChange={event => setProductUrl(event.target.value)} placeholder="https://…"/></label>
       <div className="evidence-form-actions"><span>Recorded as manual evidence</span><button className="primary-button" type="submit" disabled={saving || !rawAvailability.trim()}>{saving ? "Saving…" : "Save evidence"}</button></div>
     </form>
+    <div className={"supplier-sequence-status sequence-" + sequenceDecision.status.toLowerCase()}>
+      <div className="eyebrow">ORDERED SUPPLIER WORKFLOW</div>
+      <strong>{sequenceDecision.status === "CHECK_SUPPLIER" ? `Next supplier: ${sequenceDecision.nextStep.name}` : sequenceDecision.status === "AVAILABLE" ? `Available at ${sequenceDecision.winningResult.supplierName}` : sequenceDecision.status === "UNAVAILABLE" ? "Unavailable at all configured suppliers" : "Manual review required"}</strong>
+      <p>{sequenceDecision.explanation}</p>
+      <small>Decision based on the evidence recorded above. No supplier website is contacted automatically.</small>
+    </div>
     <div className="evidence-ledger-list">
       <div className="evidence-ledger-subheading"><strong>Records for {sku}</strong><span>{productEvidence.length} found</span></div>
       {productEvidence.length ? productEvidence.map(item => <article className="evidence-ledger-row" key={item.id}>
