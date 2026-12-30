@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchProductsToStockList } from "./stockListMatch";
+import { matchProductRowsToStockList, matchProductsToStockList } from "./stockListMatch";
 
 describe("exact stock-list matching", () => {
   it("matches exact codes after trimming whitespace but does not change case", () => {
@@ -27,6 +27,16 @@ describe("exact stock-list matching", () => {
       { codeColumn: "Code", quantityColumn: "Qty", positiveQuantityUsesFallback: true }
     );
     expect(result.map(item => item.status)).toEqual(["MANUAL_REVIEW", "MANUAL_REVIEW", "MANUAL_REVIEW"]);
+  });
+
+  it("supports spreadsheet row arrays and manufacturer-specific supplier-code conversion", () => {
+    const result = matchProductRowsToStockList(
+      [["Product Code", "Status"], ["LHT-123", "Active"], ["456", "Active"]],
+      [{ sku: "LHT-LHT-123" }, { sku: "DAP-456" }],
+      { codeColumn: "Product Code", getProductCode: sku => sku.startsWith("LHT-LHT-") ? sku.slice(4) : sku.startsWith("DAP-") ? sku.slice(4) : sku }
+    );
+    expect(result.map(item => item.status)).toEqual(["PRESENT", "PRESENT"]);
+    expect(result.map(item => item.sku)).toEqual(["LHT-LHT-123", "DAP-456"]);
   });
 
   it("rejects missing mappings instead of silently guessing", () => {
