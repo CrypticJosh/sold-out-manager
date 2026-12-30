@@ -433,3 +433,6 @@ h2 { font-size:18px; }
 .supplier-page-inspection strong { font-size:13px; }
 .supplier-page-inspection small { color:var(--muted); font-size:11px; line-height:1.45; overflow-wrap:anywhere; }
 .supplier-page-inspection a { width:fit-content; font-size:12px; }
+
+.supplier-inspection-actions { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-top:4px; }
+.supplier-inspection-actions a { font-size:12px; }
