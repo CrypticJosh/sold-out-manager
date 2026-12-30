@@ -3,6 +3,7 @@ import type { SupplierAvailability } from "@sold-out-manager/shared";
 import type { ReviewJob } from "@sold-out-manager/shared";
 import { getManufacturerRule, getSupplierProductCode, isSupplierProductCodeMatch } from "../lib/manufacturers";
 import { resolveSupplierSequence } from "../lib/supplierSequence";
+import { buildSupplierRunPlan } from "../lib/supplierRunPlan";
 import { deleteSupplierEvidence, listSupplierEvidence, saveSupplierEvidence, type StoredSupplierEvidence } from "../lib/jobStore";
 import { activateSupplierTab, closeSupplierTab, inspectGaugemasterTab, listSupplierTabs, runGaugemasterLookup, searchGaugemasterBySku } from "../lib/connectorClient";
 import { GaugemasterBulkChecker } from "./GaugemasterBulkChecker";
@@ -52,6 +53,7 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
   const productEvidence = useMemo(() => evidence.filter(item => item.result.sku === sku), [evidence, sku]);
   const sequenceDecision = useMemo(() => resolveSupplierSequence(sku, rule?.supplierSteps ?? [], productEvidence.map(item => item.result), id => getSupplierProductCode(sku, rule, id), (displayed, expected, id) => isSupplierProductCodeMatch(displayed, expected, rule, id)), [sku, rule, productEvidence]);
   const selectedSupplier = rule?.supplierSteps.find(step => step.id === supplierId);
+  const runPlan = useMemo(() => buildSupplierRunPlan(products, rule!, evidence.map(item => item.result)), [products, rule, evidence]);
 
   async function handleActivateSupplierTab() {
     if (managedTabId === null) return;
@@ -151,6 +153,22 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
     <div className="supplier-evidence-heading"><div><div className="eyebrow">SUPPLIER EVIDENCE</div><h4>Evidence ledger</h4></div><span className="step-label">{evidence.length} RECORDS</span></div>
     <p className="import-hint">Record a result observed during a supplier check. Manual records are clearly labelled and are not represented as automated checks. Evidence is stored locally with this job.</p>
     <GaugemasterBulkChecker job={job} onEvidenceSaved={items => setEvidence([...items].sort((a,b) => b.recordedAt.localeCompare(a.recordedAt)))}/>
+    <div className="supplier-run-plan">
+      <div className="eyebrow">MANUFACTURER RUN PLAN</div>
+      <strong>{runPlan.actionable.toLocaleString()} products have a next supplier task</strong>
+      <p className="import-hint">The next step is calculated independently for each SKU using this manufacturer's configured supplier order and verified evidence. This planner does not contact suppliers or infer stock-list meaning.</p>
+      <div className="supplier-batch-progress">
+        <div className="supplier-batch-progress-track"><span style={{ width: `${runPlan.total ? Math.round(((runPlan.total - runPlan.counts.MANUAL_REVIEW) / runPlan.total) * 100) : 0}%` }} /></div>
+        <small>{runPlan.counts.LIVE_SITE.toLocaleString()} live-site · {runPlan.counts.STOCK_LIST.toLocaleString()} stock-list · {runPlan.counts.WHEN_ITS_GONE.toLocaleString()} no-restock confirmation · {runPlan.counts.AVAILABLE.toLocaleString()} available · {runPlan.counts.UNAVAILABLE.toLocaleString()} unavailable · {runPlan.counts.MANUAL_REVIEW.toLocaleString()} review</small>
+      </div>
+      {runPlan.actionable > 0 && <div className="supplier-run-plan-preview">
+        {runPlan.items.filter(item => ["LIVE_SITE", "STOCK_LIST", "WHEN_ITS_GONE"].includes(item.action)).slice(0, 12).map(item => <div key={item.rowNumber + ":" + item.sku}>
+          <span><strong>{item.sku}</strong><small>{item.step?.name ?? "Supplier step"} · {item.action.replaceAll("_", " ")}</small></span>
+          <small>{item.explanation}</small>
+        </div>)}
+        {runPlan.actionable > 12 && <small>Showing 12 of {runPlan.actionable.toLocaleString()} queued tasks.</small>}
+      </div>}
+    </div>
     <div className="supplier-tab-controls">
       <div className="eyebrow">BROWSER TAB CONTROL</div>
       <div className="supplier-search-row">
