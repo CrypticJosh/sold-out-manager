@@ -21,8 +21,9 @@ function exactCodeInText(value, expected, options = {}) {
   // Kato search cards can show the Gaugemaster-internal SKU (K + maker code)
   // rather than the unprefixed maker code. Accept it only when the card itself
   // identifies Kato, matching the product-page verification rule.
-  if (options.katoProduct === true && !normaliseCode(expected).startsWith("800-")) {
-    aliases.push("K" + normaliseCode(expected));
+  if (options.katoProduct === true) {
+    const code = normaliseCode(expected);
+    aliases.push(code.startsWith("800-") ? "KSPARE " + code.slice(4) : "K" + code);
   }
   return [...new Set(aliases)].some(code => {
     const index = text.indexOf(code);
@@ -39,7 +40,9 @@ function exactCodeCandidateMatches(candidate, expected, options = {}) {
   // (for example K10-008A), while the manufacturer-facing code is 10-008A.
   // Accept that one-character prefix only when the page itself identifies
   // the product as Kato; do not apply it as a general fuzzy SKU rule.
-  return options.katoProduct === true && normalised === "K" + normaliseCode(expected);
+  if (options.katoProduct !== true) return false;
+  const code = normaliseCode(expected);
+  return normalised === (code.startsWith("800-") ? "KSPARE " + code.slice(4) : "K" + code);
 }
 function collectStructuredProducts() {
   const products = [];
@@ -156,7 +159,7 @@ function resolveExactSearchResult(expectedCode) {
       card.getAttribute("data-sku")
     ].join(" ");
     const explicitSku = normaliseCode(card.getAttribute("data-product-sku") || card.getAttribute("data-sku"));
-    const katoProduct = /\\bkato\\b/i.test(cardText);
+    const katoProduct = /\bkato\b/i.test(cardText);
     if (!exactCodeInText(cardText, expectedCode, { katoProduct }) &&
         !exactCodeCandidateMatches(explicitSku, expectedCode, { katoProduct })) continue;
     for (const link of card.querySelectorAll(productLinkSelector)) {
