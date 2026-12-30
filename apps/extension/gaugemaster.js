@@ -70,7 +70,7 @@ function inspectProductPage(expectedCode) {
     product.brand?.name,
     product.manufacturer?.name
   ].filter(value => typeof value === "string").join(" ");
-  const katoProduct = /\\bkato\\b/i.test([
+  const katoProduct = /\bkato\b/i.test([
     brandValues,
     location.pathname,
     document.querySelector('meta[property="og:brand"]')?.getAttribute("content") ?? ""
