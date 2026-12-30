@@ -61,7 +61,7 @@ export function recommendFromSupplierResult(
       return { recommendation: "MANUAL_REVIEW", explanation: "The supplier reports unavailable, but the manufacturer policy requires a manual decision.", requiresManualReview: true };
     }
     if (policy.unavailableAction === "MARK_UNAVAILABLE") {
-      return { recommendation: "DISABLE_ONLINE_STORE", explanation: "The exact product code is confirmed unavailable. Recommend marking it unavailable; do not archive it automatically.", requiresManualReview: false };
+      return { recommendation: "MARK_UNAVAILABLE", explanation: "The exact product code is confirmed unavailable. Recommend marking it unavailable; do not archive it automatically.", requiresManualReview: false };
     }
     return { recommendation: "ARCHIVE", explanation: "The exact product code is confirmed unavailable under a policy that recommends archiving. Approval is still required.", requiresManualReview: false };
   }

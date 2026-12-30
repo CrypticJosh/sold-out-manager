@@ -21,7 +21,7 @@ describe("supplier recommendation engine", () => {
   });
   it("maps when-it's-gone policies to unavailable rather than automatic archive", () => {
     const decision = recommendFromSupplierResult(result({ availability: "UNAVAILABLE" }), { ...policy, unavailableAction: "MARK_UNAVAILABLE" });
-    expect(decision.recommendation).toBe("DISABLE_ONLINE_STORE");
+    expect(decision.recommendation).toBe("MARK_UNAVAILABLE");
     expect(decision.explanation).toContain("do not archive");
   });
   it("never treats a failed supplier check as unavailable", () => {

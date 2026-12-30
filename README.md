@@ -56,14 +56,17 @@ Eligibility and exclusions:
 2. SKUs ending `-PO` are excluded as pre-owned.
 3. A product with the exact `bargain` tag is excluded (tag matching is case-insensitive to accommodate the export's capitalisation).
 4. Remaining rows require `Variant Inventory Policy = deny`.
-5. Warehouse inventory must be exactly zero to become eligible for supplier checking.
-6. Blank, invalid or negative Warehouse values, invalid or negative Shop/Station values, missing SKUs, duplicate SKUs, missing vendors and malformed rows go to manual review. Blank Shop/Station values are preserved and are not treated as zero.
+5. Warehouse inventory at or below zero is eligible for supplier checking when the other criteria are met. Negative Warehouse quantities are not flagged solely for being negative.
+6. Blank or invalid Warehouse values, and negative or invalid Shop/Station values, go to manual review. Blank Shop/Station values are preserved and are not treated as zero.
 7. Positive warehouse inventory is excluded from supplier checking.
-8. Shop and Station quantities are preserved independently. Blank values remain blank and are not treated as zero.
+8. Missing SKUs, duplicate SKUs, missing vendors and malformed rows go to manual review.
+9. Shop and Station quantities are preserved independently. Blank values remain blank and are not treated as zero.
 
 The product register supports filtering, searching and exporting the currently filtered rows. Imported data is saved in IndexedDB in the current browser profile, so it survives a refresh in that browser. It is not synchronised between browsers or computers. Clearing the saved import deletes the local copy.
 
-The app does not make Shopify changes and does not start supplier checks yet.
+Manufacturer-specific pilot rules are held in `apps/web/src/lib/manufacturers.ts`. The job lifecycle and checkpoints are stored locally in IndexedDB. Supplier quantity rules currently cover the Rapido five-or-fewer threshold and the Scalextric Hornby-list fallback to its website.
+
+The app does not make Shopify changes. Live supplier checks are not yet connected.
 
 ## Browser connector
 
