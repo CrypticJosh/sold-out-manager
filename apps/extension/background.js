@@ -45,7 +45,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message?.type === "SOM_CONNECTOR_PING") {
-    sendResponse({ ok: true, connector: "sold-out-manager", version: "0.6.2" });
+    sendResponse({ ok: true, connector: "sold-out-manager", version: "0.6.3" });
     return false;
   }
 
@@ -109,7 +109,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         searchResult = await new Promise(resolve => chrome.tabs.sendMessage(tabId, {
           type: "SOM_GAUGEMASTER_RESOLVE_SEARCH", expectedCode
         }, response => resolve(chrome.runtime.lastError ? null : response)));
-        if (!searchResult || searchResult.status !== "NO_EXACT_MATCH" || attempt === 6) break;
+        // A missing response can mean the document_idle content script has
+        // not been injected yet. Retry that transient state just like an empty
+        // result, but stop immediately for any explicit non-empty outcome
+        // (especially AMBIGUOUS_MATCH).
+        if (searchResult && searchResult.status !== "NO_EXACT_MATCH") break;
+        if (attempt === 6) break;
         await new Promise(resolve => setTimeout(resolve, 900));
       }
       if (!searchResult || searchResult.status !== "EXACT_MATCH" || searchResult.matches?.length !== 1) {

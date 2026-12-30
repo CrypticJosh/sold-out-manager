@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Sold Out Manager Connector",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "description": "Connects the Sold Out Manager workspace to user-controlled supplier browser tabs.",
   "permissions": ["tabs", "storage"],
   "host_permissions": ["http://localhost:5173/*", "http://127.0.0.1:5173/*", "https://crypticjosh.github.io/*", "https://www.gaugemastertrade.com/*", "https://gaugemastertrade.com/*"],
