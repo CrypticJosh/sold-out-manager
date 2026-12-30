@@ -9,6 +9,7 @@ import { INITIAL_MANUFACTURER_RULES, getManufacturerRule } from "./lib/manufactu
 import { buildManufacturerJobDraft } from "./lib/jobSelection";
 import type { ReviewJob } from "@sold-out-manager/shared";
 import { pingBrowserConnector } from "./lib/connectorClient";
+import { StockListUploads } from "./components/StockListUploads";
 
 type Theme = "dark" | "light";
 type Filter = "ALL" | ImportDisposition;
@@ -225,6 +226,7 @@ function App() {
             {jobError && <div className="import-error"><AlertTriangle size={16}/>{jobError}</div>}
             {savedJobs.length > 0 && <div className="saved-jobs"><div className="eyebrow">SAVED JOBS IN THIS BROWSER</div>{savedJobs.slice(0, 8).map(job => <div className="saved-job-row" key={job.id}><div><strong>{job.manufacturer}</strong><small>{job.totalProducts.toLocaleString()} products · {job.currentStep ?? "Draft setup"}</small></div><span className="step-label">{job.status}</span><time>{new Date(job.updatedAt).toLocaleString()}</time></div>)}</div>}
           </section>
+          <StockListUploads jobs={savedJobs} />
           <section className="content-grid">
             <article className="panel"><div className="eyebrow">IMPORT BREAKDOWN</div><h2>Product classification</h2><div className="breakdown-list">
               {filters.filter(item => item.value !== "ALL").map(item => <div key={item.value}><span>{item.label}</span><strong>{result.counts[item.value as ImportDisposition]}</strong></div>)}
