@@ -210,3 +210,24 @@ export function getSupplierProductCode(sku: string, rule: ManufacturerRule | und
     ? code.slice(supplierPrefix.length)
     : code;
 }
+
+
+/**
+ * Validate a supplier-displayed code against the canonical supplier-facing code.
+ * Equivalences are explicit and manufacturer/supplier scoped; all other codes
+ * must match exactly after trimming and case normalisation.
+ */
+export function isSupplierProductCodeMatch(
+  displayedCode: string,
+  expectedCode: string,
+  rule: ManufacturerRule | undefined,
+  supplierId: string
+): boolean {
+  const displayed = displayedCode.trim().toUpperCase();
+  const expected = expectedCode.trim().toUpperCase();
+  if (!displayed || !expected) return false;
+  if (displayed === expected) return true;
+  // Gaugemaster's Kato catalogue uses an internal K-prefixed SKU while
+  // showing the unprefixed manufacturer code in search results.
+  return rule?.id === "kato" && supplierId === "gaugemaster" && displayed === `K${expected}`;
+}
