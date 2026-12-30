@@ -199,7 +199,7 @@ function App() {
       <div className="sidebar-bottom">
         <div className="connection" title={connectorConnected ? "The browser extension handshake succeeded." : "Install or enable the Sold Out Manager Connector extension to enable browser integration."}><span className="status-dot" />{connectorConnected ? "Browser connector connected" : "Browser connector not detected"}</div>
         <a className="nav-item help-link" href="https://github.com/CrypticJosh/sold-out-manager#readme" target="_blank" rel="noreferrer"><CircleHelp size={17} />Help & guidance</a>
-        <div className="version">VERSION 0.3.0 · PRODUCT IMPORT</div>
+        <div className="version">VERSION {__APP_VERSION__} · PRODUCT IMPORT</div>
       </div>
     </aside>
 
