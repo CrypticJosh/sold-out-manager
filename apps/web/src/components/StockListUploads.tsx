@@ -36,7 +36,7 @@ export function StockListUploads({ jobs }: { jobs: ReviewJob[] }) {
     return () => { active = false; };
   }, [job?.id]);
 
-  async function handleUpload(requirementId: string, format: "CSV" | "XLSX", file?: File) {
+  async function handleUpload(requirementId: string, format: "CSV" | "XLS", file?: File) {
     if (!file || !job) return;
     setError("");
     if (file.name.split(".").pop()?.toLowerCase() !== format.toLowerCase()) { setError(`This upload requires a ${format} file.`); return; }
@@ -99,8 +99,8 @@ export function StockListUploads({ jobs }: { jobs: ReviewJob[] }) {
               {preview.sample.length > 0 && <div className="stock-sample"><strong>Sample rows</strong>{preview.sample.map((row, index) => <div key={index}>{row.map((value, i) => <span key={i}><b>{preview.headers[i] || `Column ${i+1}`}:</b> {value || "—"}</span>)}</div>)}</div>}
               {uploaded.validationStatus === "MAPPED" && <div className="stock-mapped"><CheckCircle2 size={14}/> Required columns mapped. Content matching has not yet been run.</div>}
             </div>}
-            {uploaded.format === "XLSX" && <div className="import-hint">Workbook retained. XLSX parsing and column mapping remain pending a real Oxford Diecast sample.</div>}
-          </div> : <label className="upload-button stock-file-picker"><Upload size={15}/>{busy ? "Saving…" : `Choose ${requirement.format} file`}<input type="file" accept={requirement.format === "CSV" ? ".csv,text/csv" : ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"} disabled={busy} onChange={event => { void handleUpload(requirement.id, requirement.format, event.target.files?.[0]); event.target.value = ""; }}/></label>}
+            {uploaded.format === "XLS" && <div className="import-hint">Legacy Excel workbook retained. XLS parsing and column mapping remain pending a real Oxford Diecast sample.</div>}
+          </div> : <label className="upload-button stock-file-picker"><Upload size={15}/>{busy ? "Saving…" : `Choose ${requirement.format} file`}<input type="file" accept={requirement.format === "CSV" ? ".csv,text/csv" : ".xls,application/vnd.ms-excel"} disabled={busy} onChange={event => { void handleUpload(requirement.id, requirement.format, event.target.files?.[0]); event.target.value = ""; }}/></label>}
         </div>;
       })}
     </div>}
