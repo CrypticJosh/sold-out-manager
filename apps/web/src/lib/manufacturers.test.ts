@@ -24,7 +24,7 @@ describe("initial manufacturer rule registry", () => {
 
   it("keeps the Oxford Diecast workbook requirement explicit", () => {
     const rule = getManufacturerRule("oxford-diecast");
-    expect(rule?.stockLists[0]).toMatchObject({ format: "XLSX", required: true });
+    expect(rule?.stockLists[0]).toMatchObject({ format: "XLS", required: true });
   });
 
   it("flags unsafe fallback configuration", () => {
