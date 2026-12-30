@@ -23,6 +23,14 @@ describe("manufacturer supplier run planner", () => {
     expect(plan.items[0]).toMatchObject({ action: "STOCK_LIST", step: { id: "oxford-diecast-list" } });
   });
 
+  it("queues Gaugemaster after Oxford Diecast's first stock-list step confirms unavailable", () => {
+    const plan = buildSupplierRunPlan(
+      [row("OX-123")], getManufacturerRule("oxford-diecast")!,
+      [unavailable("OX-123", "oxford-diecast-list", "Oxford Diecast stock list")]
+    );
+    expect(plan.items[0]).toMatchObject({ action: "LIVE_SITE", step: { id: "gaugemaster" } });
+  });
+
   it("moves Lionheart to its Dapol stock-list fallback only after Gaugemaster confirms unavailable", () => {
     const plan = buildSupplierRunPlan(
       [row("LHT-123")], getManufacturerRule("lionheart")!,
