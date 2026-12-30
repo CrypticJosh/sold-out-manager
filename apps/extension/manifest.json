@@ -12,7 +12,9 @@
     "http://127.0.0.1:5173/*",
     "https://crypticjosh.github.io/*",
     "https://www.gaugemastertrade.com/*",
-    "https://gaugemastertrade.com/*"
+    "https://gaugemastertrade.com/*",
+    "https://www.bachmann.co.uk/*",
+    "https://bachmann.co.uk/*"
   ],
   "background": {
     "service_worker": "background.js",
@@ -37,6 +39,16 @@
       ],
       "js": [
         "gaugemaster.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.bachmann.co.uk/*",
+        "https://bachmann.co.uk/*"
+      ],
+      "js": [
+        "bachmann.js"
       ],
       "run_at": "document_idle"
     }
