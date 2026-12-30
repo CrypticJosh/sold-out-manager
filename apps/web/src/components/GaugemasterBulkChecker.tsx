@@ -14,9 +14,9 @@ function classifyWording(value: string): SupplierAvailability {
 
 const pause = (ms: number) => new Promise(resolve => window.setTimeout(resolve, ms));
 
-export function KatoBulkChecker({ job, onEvidenceSaved }: { job: ReviewJob; onEvidenceSaved: (items: StoredSupplierEvidence[]) => void }) {
+export function GaugemasterBulkChecker({ job, onEvidenceSaved }: { job: ReviewJob; onEvidenceSaved: (items: StoredSupplierEvidence[]) => void }) {
   const products = job.productRows ?? [];
-  const rule = getManufacturerRule("kato");
+  const rule = getManufacturerRule(job.manufacturerId ?? "");
   const [checkpoint, setCheckpoint] = useState<BatchCheckpoint | null>(null);
   const [running, setRunning] = useState(false);
   const [message, setMessage] = useState("");
@@ -37,7 +37,7 @@ export function KatoBulkChecker({ job, onEvidenceSaved }: { job: ReviewJob; onEv
   }, [job.id]);
 
   async function runFrom(start: BatchCheckpoint) {
-    if (!rule) return;
+    if (!rule || rule.supplierSteps[0]?.id !== "gaugemaster") return;
     pauseRequested.current = false;
     setRunning(true); setError(""); setMessage("Batch running. Keep this workspace open; progress is saved after every product.");
     let current = start;
@@ -110,7 +110,7 @@ export function KatoBulkChecker({ job, onEvidenceSaved }: { job: ReviewJob; onEv
       current = { ...current, status, total: products.length, tabId: tabId ?? null, updatedAt: new Date().toISOString() };
       await saveBatchCheckpoint(current); setCheckpoint(current);
       setMessage(status === "COMPLETED"
-        ? `Kato batch check completed. The Gaugemaster tab has ${tabId === undefined ? "been closed" : "not been closed"}.${closeWarning} Review ambiguous and failed records before making product decisions.`
+        ? `Gaugemaster batch check completed. The Gaugemaster tab has ${tabId === undefined ? "been closed" : "not been closed"}.${closeWarning} Review ambiguous and failed records before making product decisions.`
         : "Batch paused. Resume will continue from the next unchecked product.");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "The batch stopped unexpectedly. Saved progress is available to resume.");
@@ -135,16 +135,16 @@ export function KatoBulkChecker({ job, onEvidenceSaved }: { job: ReviewJob; onEv
 
   const done = checkpoint?.nextIndex ?? 0;
   const percent = products.length ? Math.round((done / products.length) * 100) : 0;
-  if (job.manufacturerId !== "kato" || !products.length) return null;
+  if (!rule || rule.supplierSteps[0]?.id !== "gaugemaster" || !products.length) return null;
 
-  return <section className="supplier-tab-controls kato-bulk-checker">
-    <div className="eyebrow">KATO · BULK SUPPLIER CHECK</div>
+  return <section className="supplier-tab-controls gaugemaster-bulk-checker">
+    <div className="eyebrow">GAUGEMASTER · BULK SUPPLIER CHECK</div>
     <div className="supplier-search-row">
-      <div><strong>Check the full Kato job</strong><p className="import-hint">Checks each eligible SKU sequentially on Gaugemaster, verifies the exact product code, captures stock wording and saves evidence locally. Ambiguous results and technical failures are never treated as out of stock.</p></div>
+      <div><strong>Check the full {job.manufacturer} job</strong><p className="import-hint">Checks each eligible SKU sequentially on Gaugemaster, verifies the exact product code, captures stock wording and saves evidence locally. Ambiguous results and technical failures are never treated as out of stock.</p></div>
       <div className="supplier-batch-actions">
         {running
           ? <button className="quiet-button" type="button" onClick={pauseBatch}>Pause batch</button>
-          : <button className="primary-button" type="button" disabled={done >= products.length} onClick={startOrResume}>{done ? "Resume batch" : "Start Kato bulk check"}</button>}
+          : <button className="primary-button" type="button" disabled={done >= products.length} onClick={startOrResume}>{done ? "Resume batch" : "Start bulk check"}</button>}
       </div>
     </div>
     <div className="supplier-batch-progress" role="progressbar" aria-valuemin={0} aria-valuemax={products.length} aria-valuenow={done}>
