@@ -28,7 +28,7 @@ export function matchProductRowsToStockList(
   options: StockListMatchOptions
 ): StockListMatch[] {
   if (rows.length < 2) throw new Error("The stock list must contain a header and at least one data row.");
-  const headers = rows[0].map((value, index) => (index === 0 ? value.replace(/^\\uFEFF/, "") : value).trim());
+  const headers = rows[0].map((value, index) => (index === 0 ? value.replace(/^\uFEFF/, "") : value).trim());
   if (headers.some(header => !header) || new Set(headers).size !== headers.length) {
     throw new Error("The stock list contains blank or duplicate column headings.");
   }
