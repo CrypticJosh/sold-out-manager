@@ -67,7 +67,13 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
     const response = await searchGaugemasterBySku(supplierCode);
     if (response.ok && typeof response.tabId === "number") {
       setManagedTabId(response.tabId);
-      setTabMessage(`Gaugemaster search opened for supplier code ${supplierCode} (Shopify SKU ${sku}). Check the result and open the exact matching product.`);
+      if (response.lookup) {
+        setLookupResult(response.lookup);
+        if (response.lookup.inspection) setPageInspection(response.lookup.inspection);
+        setTabMessage(response.lookup.note);
+      } else {
+        setTabMessage(`Gaugemaster search opened for supplier code ${supplierCode}, but the automatic exact-match check did not return a result. Use “Run exact-match lookup” or inspect the page manually.`);
+      }
     } else setTabMessage(response.error || "Could not start Gaugemaster search.");
     setTabBusy(false);
   }
@@ -147,7 +153,7 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
       <div className="eyebrow">BROWSER TAB CONTROL</div>
       <div className="supplier-search-row">
         <div><strong>Search Gaugemaster Trade</strong><p className="import-hint">Searches using Gaugemaster’s product code, with our internal manufacturer prefix removed where configured. The Shopify SKU remains unchanged.</p></div>
-        <button className="primary-button" type="button" disabled={tabBusy || !sku.trim() || supplierId !== "gaugemaster"} onClick={handleSearchGaugemaster}>{tabBusy ? "Opening…" : `Search Gaugemaster for ${getSupplierProductCode(sku, rule, "gaugemaster") || "product code"}`}</button>
+        <button className="primary-button" type="button" disabled={tabBusy || !sku.trim() || supplierId !== "gaugemaster"} onClick={handleSearchGaugemaster}>{tabBusy ? "Opening…" : `Search & open ${getSupplierProductCode(sku, rule, "gaugemaster") || "product code"}`}</button>
       </div>
       <p className="import-hint">Supplier search and product-page checks are launched from the selected manufacturer workflow. Generic URL entry has been removed so the workflow can direct each product to the correct supplier.</p>
       {managedTabId !== null && <div className="supplier-tab-actions"><span>Managed supplier tab · #{managedTabId}</span><button className="quiet-button" type="button" disabled={tabBusy} onClick={handleActivateSupplierTab}>Switch to tab</button><button className="quiet-button" type="button" disabled={tabBusy} onClick={handleCloseSupplierTab}>Close tab</button><button className="quiet-button" type="button" disabled={tabBusy} onClick={handleInspectGaugemaster}>Inspect Gaugemaster page</button><button className="primary-button" type="button" disabled={tabBusy || supplierId !== "gaugemaster"} onClick={handleRunGaugemasterLookup}>Run exact-match lookup</button></div>}

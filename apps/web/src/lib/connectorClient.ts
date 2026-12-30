@@ -66,8 +66,26 @@ export function closeSupplierTab(tabId: number): Promise<ConnectorResponse> {
   return sendConnectorCommand("SOM_CLOSE_SUPPLIER_TAB", { tabId });
 }
 
-export function searchGaugemasterBySku(supplierCode: string): Promise<ConnectorResponse> {
-  return sendConnectorCommand("SOM_SEARCH_GAUGEMASTER_SKU", { sku: supplierCode });
+export async function searchGaugemasterBySku(supplierCode: string): Promise<ConnectorResponse> {
+  const opened = await sendConnectorCommand("SOM_SEARCH_GAUGEMASTER_SKU", { sku: supplierCode });
+  if (!opened.ok || !Number.isInteger(opened.tabId)) return opened;
+
+  // Search navigation and Magento's result rendering are asynchronous. Give the
+  // page time to load, then retry only transient NO_EXACT_MATCH outcomes.
+  await new Promise(resolve => window.setTimeout(resolve, 1400));
+  let last: ConnectorResponse = opened;
+  for (let attempt = 0; attempt < 7; attempt += 1) {
+    last = await sendConnectorCommand(
+      "SOM_RUN_GAUGEMASTER_LOOKUP",
+      { tabId: opened.tabId, expectedCode: supplierCode.trim() },
+      40000
+    );
+    if (!last.ok || !last.lookup || last.lookup.status !== "NO_EXACT_MATCH") {
+      return { ...last, tabId: opened.tabId, url: opened.url };
+    }
+    if (attempt < 6) await new Promise(resolve => window.setTimeout(resolve, 900));
+  }
+  return { ...last, tabId: opened.tabId, url: opened.url };
 }
 
 export function inspectGaugemasterTab(tabId?: number): Promise<ConnectorResponse> {
