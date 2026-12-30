@@ -58,7 +58,7 @@ const markUnavailableWhenGone: RecommendationPolicy = {
   unavailableAction: "MARK_UNAVAILABLE"
 };
 
-export const INITIAL_MANUFACTURER_RULES: ManufacturerRule[] = [
+export const INITIAL_MANUFACTURER_RULES: ManufacturerRule[] = ([
   {
     id: "kato", name: "Kato", pilotOrder: 1,
     supplierSteps: [{ id: "gaugemaster", name: "Gaugemaster", method: "LIVE_SITE" }],
@@ -162,7 +162,7 @@ export const INITIAL_MANUFACTURER_RULES: ManufacturerRule[] = [
     stockLists: [], recommendation: markUnavailableWhenGone, requireExactCode: true,
     notes: ["No alternative supplier checks. Confirmed unavailable means recommend unavailable/NLA; never auto-archive."]
   }
-];
+] satisfies ManufacturerRule[]).sort((a, b) => a.pilotOrder - b.pilotOrder);
 
 export function getManufacturerRule(id: string): ManufacturerRule | undefined {
   return INITIAL_MANUFACTURER_RULES.find(rule => rule.id === id);
