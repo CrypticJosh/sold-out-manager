@@ -90,13 +90,14 @@ export function evaluateSupplierBatchInspection(inspection: SupplierBatchInspect
 export function classifyBachmannAvailability(stockText: string, etaText: string): SupplierBatchDecision {
   const stock = stockText.trim().toLowerCase().replace(/\s+/g, " ");
   const eta = etaText.trim().toLowerCase().replace(/\s+/g, " ");
-  if (!stock || !eta) {
-    return { availability: "AMBIGUOUS", reason: "Bachmann stock and ETA fields must both be captured." };
+  if (!stock) {
+    return { availability: "AMBIGUOUS", reason: "Bachmann Stock Availability wording is missing." };
   }
   if (/^in stock$|\binstock\b/.test(stock)) {
     return { availability: "AVAILABLE", reason: "Bachmann explicitly reports the product in stock." };
   }
   if (/^out of stock$|\bsold out\b/.test(stock)) {
+    if (!eta) return { availability: "AMBIGUOUS", reason: "Bachmann ETA is required when Stock Availability is Out of stock." };
     if (eta === "arrived") {
       return { availability: "UNAVAILABLE", reason: "Bachmann reports Out of stock with ETA Arrived; classified as discontinued." };
     }
