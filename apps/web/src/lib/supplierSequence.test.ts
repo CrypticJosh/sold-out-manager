@@ -53,6 +53,11 @@ describe("ordered supplier sequence", () => {
     expect(resolveSupplierSequence("SKU-1", steps, [mismatch])).toMatchObject({ status: "MANUAL_REVIEW", result: mismatch });
   });
 
+  it("requires a nonblank exact supplier code after trimming", () => {
+    expect(resolveSupplierSequence("SKU-1", steps, [result({ matchedCode: null })])).toMatchObject({ status: "MANUAL_REVIEW" });
+    expect(resolveSupplierSequence("SKU-1", steps, [result({ matchedCode: " SKU-1 " })])).toMatchObject({ status: "CHECK_SUPPLIER" });
+  });
+
   it("flags out-of-order supplier evidence", () => {
     const second = result({ supplierId: "second", supplierName: "Second supplier" });
     expect(resolveSupplierSequence("SKU-1", steps, [second])).toMatchObject({ status: "MANUAL_REVIEW" });
