@@ -50,7 +50,7 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
   }, [job.id]);
 
   const productEvidence = useMemo(() => evidence.filter(item => item.result.sku === sku), [evidence, sku]);
-  const sequenceDecision = useMemo(() => resolveSupplierSequence(sku, rule?.supplierSteps ?? [], productEvidence.map(item => item.result), id => getSupplierProductCode(sku, rule, id)), [sku, rule, productEvidence]);
+  const sequenceDecision = useMemo(() => resolveSupplierSequence(sku, rule?.supplierSteps ?? [], productEvidence.map(item => item.result), id => getSupplierProductCode(sku, rule, id), (displayed, expected, id) => isSupplierProductCodeMatch(displayed, expected, rule, id)), [sku, rule, productEvidence]);
   const selectedSupplier = rule?.supplierSteps.find(step => step.id === supplierId);
 
   async function handleActivateSupplierTab() {

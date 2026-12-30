@@ -64,6 +64,15 @@ describe("ordered supplier sequence", () => {
     expect(resolveSupplierSequence("KAT-23-164", katoSteps, [kato], () => "23-164")).toMatchObject({ status: "UNAVAILABLE" });
   });
 
+  it("accepts configured manufacturer-specific equivalent supplier codes", () => {
+    const kato = result({ sku: "KAT-10-008A", supplierId: "gaugemaster", supplierName: "Gaugemaster", matchedCode: "K10-008A" });
+    const katoSteps: SupplierStep[] = [{ id: "gaugemaster", name: "Gaugemaster", method: "LIVE_SITE" }];
+    expect(resolveSupplierSequence(
+      "KAT-10-008A", katoSteps, [kato], () => "10-008A",
+      (displayed, expected) => displayed === "K" + expected
+    )).toMatchObject({ status: "UNAVAILABLE" });
+  });
+
   it("flags out-of-order supplier evidence", () => {
     const second = result({ supplierId: "second", supplierName: "Second supplier" });
     expect(resolveSupplierSequence("SKU-1", steps, [second])).toMatchObject({ status: "MANUAL_REVIEW" });
