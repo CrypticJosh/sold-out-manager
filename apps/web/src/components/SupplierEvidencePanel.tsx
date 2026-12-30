@@ -1,0 +1,92 @@
+import { useEffect, useMemo, useState } from "react";
+import type { SupplierAvailability } from "@sold-out-manager/shared";
+import type { ReviewJob } from "@sold-out-manager/shared";
+import { getManufacturerRule } from "../lib/manufacturers";
+import { deleteSupplierEvidence, listSupplierEvidence, saveSupplierEvidence, type StoredSupplierEvidence } from "../lib/jobStore";
+
+const AVAILABILITY: SupplierAvailability[] = ["AVAILABLE", "UNAVAILABLE", "AVAILABLE_TO_ORDER", "NOT_FOUND", "AMBIGUOUS", "CHECK_FAILED"];
+
+export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
+  const rule = job.manufacturerId ? getManufacturerRule(job.manufacturerId) : undefined;
+  const products = job.productRows ?? [];
+  const [evidence, setEvidence] = useState<StoredSupplierEvidence[]>([]);
+  const [sku, setSku] = useState(products[0]?.sku ?? "");
+  const [supplierId, setSupplierId] = useState(rule?.supplierSteps[0]?.id ?? "");
+  const [matchedCode, setMatchedCode] = useState(products[0]?.sku ?? "");
+  const [availability, setAvailability] = useState<SupplierAvailability>("AVAILABLE");
+  const [rawAvailability, setRawAvailability] = useState("");
+  const [productUrl, setProductUrl] = useState("");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    listSupplierEvidence(job.id).then(items => { if (active) setEvidence(items.sort((a,b) => b.recordedAt.localeCompare(a.recordedAt))); })
+      .catch(reason => { if (active) setError(reason instanceof Error ? reason.message : "Could not load supplier evidence."); });
+    return () => { active = false; };
+  }, [job.id]);
+
+  useEffect(() => { setMatchedCode(sku); }, [sku]);
+
+  const productEvidence = useMemo(() => evidence.filter(item => item.result.sku === sku), [evidence, sku]);
+  const selectedSupplier = rule?.supplierSteps.find(step => step.id === supplierId);
+
+  async function recordEvidence(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedSupplier || !sku.trim() || !rawAvailability.trim()) return;
+    setSaving(true); setError("");
+    const item: StoredSupplierEvidence = {
+      id: crypto.randomUUID(), jobId: job.id, recordedAt: new Date().toISOString(), recordedBy: "MANUAL",
+      result: {
+        sku: sku.trim(), supplierId: selectedSupplier.id, supplierName: selectedSupplier.name,
+        matchedCode: matchedCode.trim() || null, availability, rawAvailability: rawAvailability.trim(),
+        productUrl: productUrl.trim() || null, checkedAt: new Date().toISOString(),
+        detail: "Manually recorded by the operator. This is not an automated browser-extension result."
+      }
+    };
+    try {
+      await saveSupplierEvidence(item);
+      setEvidence(current => [item, ...current]);
+      setRawAvailability(""); setProductUrl("");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not save supplier evidence.");
+    } finally { setSaving(false); }
+  }
+
+  async function removeEvidence(item: StoredSupplierEvidence) {
+    if (!window.confirm("Delete this supplier evidence record?")) return;
+    try {
+      await deleteSupplierEvidence(item.id);
+      setEvidence(current => current.filter(entry => entry.id !== item.id));
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not delete supplier evidence."); }
+  }
+
+  if (!rule || !products.length) return <section className="supplier-evidence-panel">
+    <div className="eyebrow">SUPPLIER EVIDENCE</div><h4>Evidence ledger unavailable</h4>
+    <p className="import-hint">This job has no manufacturer rule or product snapshot to attach supplier evidence to.</p>
+  </section>;
+
+  return <section className="supplier-evidence-panel">
+    <div className="supplier-evidence-heading"><div><div className="eyebrow">SUPPLIER EVIDENCE</div><h4>Evidence ledger</h4></div><span className="step-label">{evidence.length} RECORDS</span></div>
+    <p className="import-hint">Record a result observed during a supplier check. Manual records are clearly labelled and are not represented as automated checks. Evidence is stored locally with this job.</p>
+    <form className="evidence-entry-form" onSubmit={recordEvidence}>
+      <label>Product SKU<select value={sku} onChange={event => setSku(event.target.value)} required>{products.map((product,index) => <option key={product.rowNumber + ":" + index} value={product.sku}>{product.sku || "(blank SKU)"}</option>)}</select></label>
+      <label>Supplier step<select value={supplierId} onChange={event => setSupplierId(event.target.value)} required>{rule.supplierSteps.map(step => <option key={step.id} value={step.id}>{step.name}</option>)}</select></label>
+      <label>Code shown by supplier<input value={matchedCode} onChange={event => setMatchedCode(event.target.value)} placeholder="Exact supplier product code"/></label>
+      <label>Observed availability<select value={availability} onChange={event => setAvailability(event.target.value as SupplierAvailability)}>{AVAILABILITY.map(value => <option key={value} value={value}>{value.replaceAll("_"," ")}</option>)}</select></label>
+      <label className="evidence-wide">Raw supplier wording<input value={rawAvailability} onChange={event => setRawAvailability(event.target.value)} placeholder="e.g. In stock, Out of stock, Available to order" required/></label>
+      <label className="evidence-wide">Product URL (optional)<input type="url" value={productUrl} onChange={event => setProductUrl(event.target.value)} placeholder="https://…"/></label>
+      <div className="evidence-form-actions"><span>Recorded as manual evidence</span><button className="primary-button" type="submit" disabled={saving || !rawAvailability.trim()}>{saving ? "Saving…" : "Save evidence"}</button></div>
+    </form>
+    <div className="evidence-ledger-list">
+      <div className="evidence-ledger-subheading"><strong>Records for {sku}</strong><span>{productEvidence.length} found</span></div>
+      {productEvidence.length ? productEvidence.map(item => <article className="evidence-ledger-row" key={item.id}>
+        <div className="evidence-ledger-main"><strong>{item.result.supplierName}</strong><span className={"evidence-status evidence-" + item.result.availability.toLowerCase()}>{item.result.availability.replaceAll("_"," ")}</span><small>{item.result.rawAvailability} · Code: {item.result.matchedCode || "Not confirmed"}</small><small>{new Date(item.recordedAt).toLocaleString()} · Manual record</small>
+          {item.result.productUrl && <a href={item.result.productUrl} target="_blank" rel="noreferrer">Open supplier product</a>}
+        </div>
+        <button className="job-delete-button" type="button" onClick={() => removeEvidence(item)} aria-label="Delete evidence record" title="Delete evidence"><span aria-hidden="true">×</span></button>
+      </article>) : <p className="empty-state">No supplier evidence has been recorded for this SKU yet.</p>}
+    </div>
+    {error && <div className="import-error" role="alert">{error}</div>}
+  </section>;
+}
