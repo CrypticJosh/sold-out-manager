@@ -61,7 +61,7 @@ function collectStructuredProducts() {
   }
   return products;
 }
-function inspectProductPage(expectedCode) {
+function inspectProductPage(expectedCode, manufacturerId) {
   const structured = collectStructuredProducts();
   const product = structured[0] ?? {};
   const meta = selector => document.querySelector(selector)?.getAttribute("content")?.trim() ?? "";
@@ -80,7 +80,7 @@ function inspectProductPage(expectedCode) {
     product.brand?.name,
     product.manufacturer?.name
   ].filter(value => typeof value === "string").join(" ");
-  const katoProduct = /\bkato\b/i.test([
+  const katoProduct = manufacturerId === "kato" || /\bkato\b/i.test([
     brandValues,
     location.pathname,
     document.querySelector('meta[property="og:brand"]')?.getAttribute("content") ?? ""
@@ -106,7 +106,7 @@ function inspectProductPage(expectedCode) {
     note: "Supplier wording is captured verbatim. The operator must interpret availability and explicitly save evidence."
   };
 }
-function resolveExactSearchResult(expectedCode) {
+function resolveExactSearchResult(expectedCode, manufacturerId) {
   const matches = new Map();
   const allowedHosts = new Set(["www.gaugemastertrade.com", "gaugemastertrade.com"]);
   const productLinkSelector = [
@@ -159,7 +159,9 @@ function resolveExactSearchResult(expectedCode) {
       card.getAttribute("data-sku")
     ].join(" ");
     const explicitSku = normaliseCode(card.getAttribute("data-product-sku") || card.getAttribute("data-sku"));
-    const katoProduct = /\bkato\b/i.test(cardText);
+    // The batch knows the manufacturer. Do not depend on Gaugemaster including
+    // the brand name in a result card before accepting Kato's documented K SKU.
+    const katoProduct = manufacturerId === "kato" || /\bkato\b/i.test(cardText);
     if (!exactCodeInText(cardText, expectedCode, { katoProduct }) &&
         !exactCodeCandidateMatches(explicitSku, expectedCode, { katoProduct })) continue;
     for (const link of card.querySelectorAll(productLinkSelector)) {
@@ -179,11 +181,11 @@ function resolveExactSearchResult(expectedCode) {
 }
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message?.type === "SOM_GAUGEMASTER_READ_PAGE") {
-    sendResponse(inspectProductPage(message.expectedCode));
+    sendResponse(inspectProductPage(message.expectedCode, message.manufacturerId));
     return false;
   }
   if (message?.type === "SOM_GAUGEMASTER_RESOLVE_SEARCH") {
-    sendResponse(resolveExactSearchResult(message.expectedCode));
+    sendResponse(resolveExactSearchResult(message.expectedCode, message.manufacturerId));
     return false;
   }
   return false;
