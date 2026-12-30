@@ -41,3 +41,27 @@ describe("initial manufacturer rule registry", () => {
     expect(validateManufacturerRegistry([invalid])).toContain("Heljan: When it's gone, it's gone must not have fallback suppliers.");
   });
 });
+
+
+describe("isSupplierProductCodeMatch", () => {
+  const kato = getManufacturerRule("kato");
+  const dapol = getManufacturerRule("dapol");
+
+  it("accepts the K-prefixed Gaugemaster Kato catalogue SKU", () => {
+    expect(isSupplierProductCodeMatch("K10-008A", "10-008A", kato, "gaugemaster")).toBe(true);
+  });
+
+  it("accepts an exact Kato supplier code", () => {
+    expect(isSupplierProductCodeMatch("10-008A", "10-008A", kato, "gaugemaster")).toBe(true);
+  });
+
+  it("does not apply the K prefix equivalence to other manufacturers or suppliers", () => {
+    expect(isSupplierProductCodeMatch("K10-008A", "10-008A", dapol, "gaugemaster")).toBe(false);
+    expect(isSupplierProductCodeMatch("K10-008A", "10-008A", kato, "other-supplier")).toBe(false);
+  });
+
+  it("rejects unrelated or partial codes", () => {
+    expect(isSupplierProductCodeMatch("K10-008B", "10-008A", kato, "gaugemaster")).toBe(false);
+    expect(isSupplierProductCodeMatch("10-008", "10-008A", kato, "gaugemaster")).toBe(false);
+  });
+});
