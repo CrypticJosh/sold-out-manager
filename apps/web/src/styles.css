@@ -225,6 +225,9 @@ h2 { font-size:18px; }
 .saved-job-row strong { display:block; font-size:13px; }
 .saved-job-row small { display:block; margin-top:3px; color:var(--muted); font-size:12px; }
 .saved-job-row time { color:var(--subtle); font-size:11px; white-space:nowrap; }
+.job-delete-button { display:inline-flex; align-items:center; justify-content:center; flex:0 0 32px; width:32px; height:32px; border:1px solid var(--border); border-radius:6px; background:transparent; color:var(--muted); cursor:pointer; }
+.job-delete-button:hover { border-color:#a75b50; background:rgba(180,75,60,.1); color:#e49a8d; }
+.job-delete-button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 @media (max-width:650px) {
   .job-setup-controls { grid-template-columns:1fr; }
   .job-setup-action { grid-column:auto; align-items:flex-start; flex-direction:column; }
