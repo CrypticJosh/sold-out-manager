@@ -378,7 +378,7 @@ h2 { font-size:18px; }
   border-radius: 10px;
   padding: 16px;
   margin: 18px 0;
-  background: var(--surface-raised);
+  background: var(--surface-2);
 }
 .supplier-tab-input-row {
   display: flex;
@@ -397,7 +397,7 @@ h2 { font-size:18px; }
   margin-top: 12px;
 }
 .supplier-tab-actions span {
-  color: var(--text-muted);
+  color: var(--muted);
   font-size: 0.82rem;
   margin-right: auto;
 }
