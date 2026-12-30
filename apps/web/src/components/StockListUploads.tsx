@@ -52,6 +52,7 @@ export function StockListUploads({ jobs }: { jobs: ReviewJob[] }) {
     listJobFiles(job.id).then(async loaded => {
       if (!active) return;
       setFiles(loaded);
+      setJobFileSummaries(current => ({ ...current, [job.id]: loaded }));
       const entries = await Promise.all(loaded.filter(file => file.format === "CSV").map(async file => {
         try {
           const rows = parseCsv(await file.blob.text());
@@ -112,6 +113,7 @@ export function StockListUploads({ jobs }: { jobs: ReviewJob[] }) {
       };
       await saveJobFile(stored);
       setFiles(current => [...current.filter(item => item.id !== stored.id), stored]);
+      setJobFileSummaries(current => ({ ...current, [job.id]: [...(current[job.id] ?? []).filter(item => item.id !== stored.id), stored] }));
       if (preview) setPreviews(current => ({ ...current, [stored.id]: preview! }));
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not save the file."); }
     finally { setBusy(false); }
@@ -126,7 +128,7 @@ export function StockListUploads({ jobs }: { jobs: ReviewJob[] }) {
   }
 
   async function removeFile(file: StoredJobFile) {
-    try { await deleteJobFile(file.id); setFiles(current => current.filter(item => item.id !== file.id)); setPreviews(current => { const next = { ...current }; delete next[file.id]; return next; }); }
+    try { await deleteJobFile(file.id); setFiles(current => current.filter(item => item.id !== file.id)); setJobFileSummaries(current => ({ ...current, [file.jobId]: (current[file.jobId] ?? []).filter(item => item.id !== file.id) })); setPreviews(current => { const next = { ...current }; delete next[file.id]; return next; }); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "Could not remove the file."); }
   }
 
