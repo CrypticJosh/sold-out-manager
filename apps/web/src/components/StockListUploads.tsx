@@ -19,7 +19,7 @@ async function readStockListRows(blob: Blob, format: "CSV" | "XLS"): Promise<{ s
 
 function createPreview(sheetName: string, rows: string[][]): SheetPreview {
   if (rows.length < 2) throw new Error("The stock list must contain a header row and at least one data row.");
-  const headers = rows[0].map((value, i) => (i === 0 ? value.replace(/^\\uFEFF/, "") : value).trim());
+  const headers = rows[0].map((value, i) => (i === 0 ? value.replace(/^\uFEFF/, "") : value).trim());
   if (headers.some(value => !value) || new Set(headers).size !== headers.length) throw new Error("The stock list contains blank or duplicate column headings.");
   return { sheetName, headers, sample: rows.slice(1, 4), rows: rows.length - 1 };
 }
