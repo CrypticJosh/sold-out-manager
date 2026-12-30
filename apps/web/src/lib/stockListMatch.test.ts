@@ -20,6 +20,14 @@ describe("exact stock-list matching", () => {
     expect(result.map(item => item.status)).toEqual(["AVAILABLE", "CHECK_FALLBACK", "NOT_FOUND"]);
   });
 
+  it("treats any exact code occurrence as present when configured", () => {
+    const result = matchProductRowsToStockList(
+      [["Product", "Description", "Quantity"], ["OX-1", "First listing", ""], ["OX-1", "Duplicate listing"]],
+      [{ sku: "OX-1" }],
+      { codeColumn: "Product", presenceMeansAvailable: true }
+    );
+    expect(result[0]).toMatchObject({ status: "PRESENT", sku: "OX-1" });
+  });
   it("flags duplicate codes and malformed quantities for manual review", () => {
     const result = matchProductsToStockList(
       "Code,Qty\nA,2\nA,3\nB,not-a-number\nC,",
