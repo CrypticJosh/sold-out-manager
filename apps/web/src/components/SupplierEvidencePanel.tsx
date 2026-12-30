@@ -4,7 +4,7 @@ import type { ReviewJob } from "@sold-out-manager/shared";
 import { getManufacturerRule, getSupplierProductCode } from "../lib/manufacturers";
 import { resolveSupplierSequence } from "../lib/supplierSequence";
 import { deleteSupplierEvidence, listSupplierEvidence, saveSupplierEvidence, type StoredSupplierEvidence } from "../lib/jobStore";
-import { activateSupplierTab, closeSupplierTab, inspectGaugemasterTab, listSupplierTabs, openSupplierTab, searchGaugemasterBySku } from "../lib/connectorClient";
+import { activateSupplierTab, closeSupplierTab, inspectGaugemasterTab, listSupplierTabs, searchGaugemasterBySku } from "../lib/connectorClient";
 
 const AVAILABILITY: SupplierAvailability[] = ["AVAILABLE", "UNAVAILABLE", "AVAILABLE_TO_ORDER", "NOT_FOUND", "AMBIGUOUS", "CHECK_FAILED"];
 
@@ -21,7 +21,6 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
   const [productUrl, setProductUrl] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const [supplierUrl, setSupplierUrl] = useState("");
   const [managedTabId, setManagedTabId] = useState<number | null>(null);
   const [tabBusy, setTabBusy] = useState(false);
   const [tabMessage, setTabMessage] = useState("");
@@ -51,18 +50,6 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
   const productEvidence = useMemo(() => evidence.filter(item => item.result.sku === sku), [evidence, sku]);
   const sequenceDecision = useMemo(() => resolveSupplierSequence(sku, rule?.supplierSteps ?? [], productEvidence.map(item => item.result), id => getSupplierProductCode(sku, rule, id)), [sku, rule, productEvidence]);
   const selectedSupplier = rule?.supplierSteps.find(step => step.id === supplierId);
-
-  async function handleOpenSupplierTab() {
-    setTabBusy(true); setTabMessage("");
-    const response = await openSupplierTab(supplierUrl);
-    if (response.ok && typeof response.tabId === "number") {
-      setManagedTabId(response.tabId);
-      setTabMessage("Supplier tab opened. Search and verify the exact product code manually.");
-    } else {
-      setTabMessage(response.error || "Could not open supplier tab. Is the extension connected?");
-    }
-    setTabBusy(false);
-  }
 
   async function handleActivateSupplierTab() {
     if (managedTabId === null) return;
@@ -148,26 +135,7 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
         <div><strong>Search Gaugemaster Trade</strong><p className="import-hint">Searches using Gaugemaster’s product code, with our internal manufacturer prefix removed where configured. The Shopify SKU remains unchanged.</p></div>
         <button className="primary-button" type="button" disabled={tabBusy || !sku.trim() || supplierId !== "gaugemaster"} onClick={handleSearchGaugemaster}>{tabBusy ? "Opening…" : `Search Gaugemaster for ${getSupplierProductCode(sku, rule, "gaugemaster") || "product code"}`}</button>
       </div>
-      <p className="import-hint">Open a supplier page in your normal browser session. You remain in control of login, search and product-code verification.</p>
-      <div className="supplier-tab-input-row">
-        <label className="supplier-url-field">
-          <span>Supplier product or search URL</span>
-          <input
-            type="url"
-            value={supplierUrl}
-            onChange={event => setSupplierUrl(event.target.value)}
-            placeholder="https://supplier-website.com/…"
-            aria-describedby="supplier-url-help"
-            autoCapitalize="off"
-            autoCorrect="off"
-            spellCheck={false}
-          />
-          <small id="supplier-url-help">Paste a product page or supplier search page. Secure HTTPS links only.</small>
-        </label>
-        <button className="quiet-button supplier-open-button" type="button" disabled={tabBusy || !supplierUrl.trim()} onClick={handleOpenSupplierTab}>
-          {tabBusy ? "Opening…" : "Open supplier tab"}
-        </button>
-      </div>
+      <p className="import-hint">Supplier search and product-page checks are launched from the selected manufacturer workflow. Generic URL entry has been removed so the workflow can direct each product to the correct supplier.</p>
       {managedTabId !== null && <div className="supplier-tab-actions"><span>Managed supplier tab · #{managedTabId}</span><button className="quiet-button" type="button" disabled={tabBusy} onClick={handleActivateSupplierTab}>Switch to tab</button><button className="quiet-button" type="button" disabled={tabBusy} onClick={handleCloseSupplierTab}>Close tab</button><button className="quiet-button" type="button" disabled={tabBusy} onClick={handleInspectGaugemaster}>Inspect Gaugemaster page</button></div>}
       {pageInspection && <div className="supplier-page-inspection" aria-live="polite"><strong>{pageInspection.productName || pageInspection.pageTitle || "Gaugemaster page"}</strong><small>Detected codes: {pageInspection.codeCandidates.length ? pageInspection.codeCandidates.join(", ") : "None detected"}</small><small>Availability wording: {pageInspection.availabilityText || "No stock wording detected"}</small><small>{pageInspection.structuredProductFound ? "Structured product data found" : "No structured product data found"}</small><small>{pageInspection.note}</small><div className="supplier-inspection-actions"><button className="quiet-button" type="button" onClick={() => { if (pageInspection.codeCandidates[0]) { setMatchedCode(pageInspection.codeCandidates[0]); setCodeVerified(false); } if (pageInspection.availabilityText) setRawAvailability(pageInspection.availabilityText); setProductUrl(pageInspection.url); }}>Copy findings into evidence form</button><a href={pageInspection.url} target="_blank" rel="noreferrer">Open inspected page</a></div></div>}
       {tabMessage && <p className="import-hint" role="status">{tabMessage}</p>}
