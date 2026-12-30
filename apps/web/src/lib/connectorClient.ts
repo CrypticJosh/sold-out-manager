@@ -70,24 +70,16 @@ export async function searchGaugemasterBySku(supplierCode: string, reuseTabId?: 
   const opened = await sendConnectorCommand("SOM_SEARCH_GAUGEMASTER_SKU", { sku: supplierCode, ...(reuseTabId === undefined ? {} : { reuseTabId }) });
   if (!opened.ok || !Number.isInteger(opened.tabId)) return opened;
 
-  // Search navigation and Magento's result rendering are asynchronous. Give the
-  // page time to load, then retry only transient NO_EXACT_MATCH outcomes.
-  await new Promise(resolve => window.setTimeout(resolve, 1400));
-  let last: ConnectorResponse = opened;
-  for (let attempt = 0; attempt < 7; attempt += 1) {
-    last = await sendConnectorCommand(
-      "SOM_RUN_GAUGEMASTER_LOOKUP",
-      { tabId: opened.tabId, expectedCode: supplierCode.trim() },
-      40000
-    );
-    if (!last.ok || !last.lookup || last.lookup.status !== "NO_EXACT_MATCH") {
-      return { ...last, tabId: opened.tabId, url: opened.url };
-    }
-    if (attempt < 6) await new Promise(resolve => window.setTimeout(resolve, 900));
-  }
-  return { ...last, tabId: opened.tabId, url: opened.url };
+  // The extension background owns readiness polling and exact-match retries.
+  // Keep one lookup request here: repeating the same retry loop in both layers
+  // multiplied worst-case waits and made a missing product unnecessarily slow.
+  const lookup = await sendConnectorCommand(
+    "SOM_RUN_GAUGEMASTER_LOOKUP",
+    { tabId: opened.tabId, expectedCode: supplierCode.trim() },
+    40000
+  );
+  return { ...lookup, tabId: opened.tabId, url: opened.url };
 }
-
 export function inspectGaugemasterTab(tabId?: number): Promise<ConnectorResponse> {
   return sendConnectorCommand("SOM_INSPECT_GAUGEMASTER_TAB", tabId === undefined ? {} : { tabId });
 }

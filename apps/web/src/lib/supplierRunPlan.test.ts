@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { JobProductSnapshot, SupplierCheckResult } from "@sold-out-manager/shared";
-import { getManufacturerRule } from "./manufacturers";
+import { getManufacturerRule, getSupplierProductCode } from "./manufacturers";
 import { buildSupplierRunPlan } from "./supplierRunPlan";
 
 const row = (sku: string, rowNumber = 2): JobProductSnapshot => ({
@@ -18,6 +18,27 @@ describe("manufacturer supplier run planner", () => {
     expect(plan.items[0]).toMatchObject({ action: "LIVE_SITE", step: { id: "gaugemaster" } });
   });
 
+  it("routes every remaining Gaugemaster-first brand through the shared live-site stage with its own SKU rule", () => {
+    const cases = [
+      { id: "lionheart", sku: "LHT-LHT-123", code: "LHT-123" },
+      { id: "oxford-rail", sku: "OR-123", code: "OR-123" },
+      { id: "dapol", sku: "DAP-456", code: "456" }
+    ];
+    for (const item of cases) {
+      const rule = getManufacturerRule(item.id)!;
+      const plan = buildSupplierRunPlan([row(item.sku)], rule, []);
+      expect(plan.items[0]).toMatchObject({ action: "LIVE_SITE", step: { id: "gaugemaster" } });
+      expect(getSupplierProductCode(item.sku, rule, "gaugemaster")).toBe(item.code);
+    }
+  });
+
+  it("keeps Kato on the shared Gaugemaster stage while removing its internal Shopify prefix", () => {
+    const rule = getManufacturerRule("kato")!;
+    expect(buildSupplierRunPlan([row("KAT-10-008A")], rule, []).items[0]).toMatchObject({
+      action: "LIVE_SITE", step: { id: "gaugemaster" }
+    });
+    expect(getSupplierProductCode("KAT-10-008A", rule, "gaugemaster")).toBe("10-008A");
+  });
   it("queues the required stock list first for Oxford Diecast", () => {
     const plan = buildSupplierRunPlan([row("OX-123")], getManufacturerRule("oxford-diecast")!, []);
     expect(plan.items[0]).toMatchObject({ action: "STOCK_LIST", step: { id: "oxford-diecast-list" } });
