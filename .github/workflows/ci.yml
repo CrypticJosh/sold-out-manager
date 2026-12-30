@@ -28,6 +28,8 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
+      - name: Check browser extension JavaScript syntax
+        run: node --check apps/extension/background.js && node --check apps/extension/bridge.js && node --check apps/extension/gaugemaster.js
       - name: Dependency security audit
         run: npm audit --audit-level=moderate
       - name: Type-check
