@@ -79,6 +79,7 @@ export function GaugemasterBulkChecker({ job, onEvidenceSaved }: { job: ReviewJo
               matchedCode: exact ? inspection?.codeCandidates.find(candidate => isSupplierProductCodeMatch(candidate, expectedCode, rule, "gaugemaster")) ?? null : null,
               availability, rawAvailability: raw || lookup?.note || response.error || "No verified stock wording was returned.",
               productUrl: inspection?.url ?? lookup?.productUrl ?? null, checkedAt: new Date().toISOString(),
+              matchType: exact ? "EXACT_PRODUCT" : lookup?.status === "NO_EXACT_MATCH" ? "NO_EXACT_RESULT" : undefined,
               detail: exact
                 ? "Captured by the browser extension after exact product-code verification. Availability was classified from visible supplier wording; review ambiguous wording before acting."
                 : lookup?.status === "NO_EXACT_MATCH"
