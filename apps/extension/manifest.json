@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Sold Out Manager Connector",
-  "version": "0.7.6",
+  "version": "0.7.7",
   "description": "Connects the Sold Out Manager workspace to user-controlled supplier browser tabs.",
   "permissions": [
     "tabs",
