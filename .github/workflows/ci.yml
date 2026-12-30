@@ -9,6 +9,8 @@ on:
       - "apps/web/**"
       - "packages/shared/**"
       - "package.json"
+      - ".som-state"
+      - "scripts/**"
       - ".github/workflows/ci.yml"
 
 permissions:
