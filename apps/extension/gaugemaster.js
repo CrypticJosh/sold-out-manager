@@ -36,8 +36,8 @@ function inspectProductPage(expectedCode) {
     product.sku, product.mpn, product.productID,
     meta('meta[itemprop="sku"]'), meta('meta[property="product:retailer_item_id"]'), meta('meta[name="sku"]')
   ].filter(value => typeof value === "string" || typeof value === "number").map(String).filter(Boolean);
-  const bodyText = (document.body?.innerText ?? "").replace(/\\s+/g, " ").trim();
-  const labelled = bodyText.match(/(?:product\\s*(?:code|ref(?:erence)?|number)|item\\s*code|sku)\\s*[:#-]?\\s*([A-Z0-9][A-Z0-9._/-]{1,})/i);
+  const bodyText = (document.body?.innerText ?? "").replace(/\s+/g, " ").trim();
+  const labelled = bodyText.match(/(?:product\s*(?:code|ref(?:erence)?|number)|item\s*code|sku)\s*[:#-]?\s*([A-Z0-9][A-Z0-9._/-]{1,})/i);
   if (labelled?.[1]) candidates.push(labelled[1]);
   const codeCandidates = [...new Set(candidates.map(value => value.trim()).filter(Boolean))].slice(0, 12);
   const expected = normaliseCode(expectedCode);
@@ -46,7 +46,7 @@ function inspectProductPage(expectedCode) {
   const structuredAvailability = offer?.availability ?? meta('meta[property="product:availability"]');
   const stockNodes = Array.from(document.querySelectorAll('[class*="stock" i],[id*="stock" i],[class*="avail" i],[id*="avail" i]'))
     .filter(el => el.getClientRects().length && (el.innerText ?? el.textContent ?? "").trim())
-    .slice(0, 12).map(el => (el.innerText ?? el.textContent ?? "").replace(/\\s+/g, " ").trim()).filter(Boolean);
+    .slice(0, 12).map(el => (el.innerText ?? el.textContent ?? "").replace(/\s+/g, " ").trim()).filter(Boolean);
   const wording = [...new Set([String(structuredAvailability ?? ""), ...stockNodes])].filter(Boolean).join(" | ").slice(0, 700);
   return {
     pageTitle: document.title, url: location.href,
@@ -62,8 +62,11 @@ function resolveExactSearchResult(expectedCode) {
   const candidates = new Map();
   for (const anchor of document.querySelectorAll("a[href]")) {
     const href = anchor.href;
-    if (!href || !/^https:\\/\\/(?:www\\.)?gaugemastertrade\\.com\\//i.test(href)) continue;
-    if (/catalogsearch\\/result/i.test(new URL(href).pathname)) continue;
+    if (!href) continue;
+    let parsedHref;
+    try { parsedHref = new URL(href); } catch { continue; }
+    if (parsedHref.protocol !== "https:" || !["www.gaugemastertrade.com", "gaugemastertrade.com"].includes(parsedHref.hostname)) continue;
+    if (/catalogsearch\/result/i.test(new URL(href).pathname)) continue;
     const card = anchor.closest('[class*="product"],[class*="item"],li,article') ?? anchor;
     const searchable = [
       anchor.innerText, anchor.getAttribute("title"), anchor.getAttribute("aria-label"),
@@ -72,7 +75,7 @@ function resolveExactSearchResult(expectedCode) {
     if (!exactCodeInText(searchable, expectedCode)) continue;
     const url = new URL(href);
     url.hash = "";
-    candidates.set(url.href, { url: url.href, label: (anchor.innerText || card.innerText || "").replace(/\\s+/g, " ").trim().slice(0, 220) });
+    candidates.set(url.href, { url: url.href, label: (anchor.innerText || card.innerText || "").replace(/\s+/g, " ").trim().slice(0, 220) });
   }
   const matches = [...candidates.values()];
   return {
