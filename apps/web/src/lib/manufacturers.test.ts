@@ -16,6 +16,8 @@ describe("initial manufacturer rule registry", () => {
     expect(getSupplierProductCode("LHT-12345", getManufacturerRule("lionheart"), "gaugemaster")).toBe("LHT-12345");
     expect(getSupplierProductCode("RAP-12345", getManufacturerRule("rapido-trains-uk"), "rapido-order-portal")).toBe("12345");
     expect(getSupplierProductCode("ACC-ACC12345", getManufacturerRule("accurascale"), "when-its-gone")).toBe("ACC12345");
+    expect(getSupplierProductCode("SCE-42-0096B", getManufacturerRule("scenecraft"), "bachmann")).toBe("42-0096B");
+    expect(getSupplierProductCode("42-0096B", getManufacturerRule("scenecraft"), "bachmann")).toBe("42-0096B");
   });
 
   it("keeps When it's gone, it's gone manufacturers on a single supplier path", () => {

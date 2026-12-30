@@ -22,10 +22,19 @@ function submitSearch(sku) {
   if (setter) setter.call(input, sku); else input.value = sku;
   input.dispatchEvent(new Event("input",{bubbles:true}));
   input.dispatchEvent(new Event("change",{bubbles:true}));
-  if (form?.requestSubmit) form.requestSubmit();
-  else if (button) button.click();
-  else return { status:"SEARCH_SUBMIT_NOT_FOUND", note:"Search field found but no safe submit control was identified." };
-  return { status:"SEARCH_SUBMITTED", note:"Submitted the exact supplier code through the visible Bachmann search form." };
+  // Bachmann's visible search control owns the site's JavaScript submit handler.
+  // Prefer its real click over requestSubmit(), which can bypass that handler on
+  // some themes and leave the typed value sitting on the homepage.
+  if (button) {
+    button.click();
+  } else if (form?.requestSubmit) {
+    form.requestSubmit();
+  } else {
+    input.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",code:"Enter",keyCode:13,which:13,bubbles:true}));
+    input.dispatchEvent(new KeyboardEvent("keyup",{key:"Enter",code:"Enter",keyCode:13,which:13,bubbles:true}));
+    return { status:"SEARCH_SUBMIT_TRIGGERED", note:"Triggered Enter on the visible Bachmann search field; waiting for the results page." };
+  }
+  return { status:"SEARCH_SUBMITTED", note:"Activated the Bachmann search control for the exact supplier code." };
 }
 function resolveSearch(sku) {
   const links = [...document.querySelectorAll("a[href]")].filter(visible);

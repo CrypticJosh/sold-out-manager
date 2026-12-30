@@ -175,6 +175,7 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
         {runPlan.actionable > 12 && <small>Showing 12 of {runPlan.actionable.toLocaleString()} queued tasks.</small>}
       </div>}
     </div>
+    {rule.supplierSteps.some(step => step.id === "gaugemaster") && <>
     <div className="supplier-tab-controls">
       <div className="eyebrow">BROWSER TAB CONTROL</div>
       <div className="supplier-search-row">
@@ -193,6 +194,7 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
       {pageInspection && <div className="supplier-page-inspection" aria-live="polite"><strong>{pageInspection.productName || pageInspection.pageTitle || "Gaugemaster page"}</strong><small>Detected codes: {pageInspection.codeCandidates.length ? pageInspection.codeCandidates.join(", ") : "None detected"}</small><small>Availability wording: {pageInspection.availabilityText || "No stock wording detected"}</small><small>{pageInspection.structuredProductFound ? "Structured product data found" : "No structured product data found"}</small><small>{pageInspection.note}</small><div className="supplier-inspection-actions"><button className="quiet-button" type="button" onClick={() => { if (pageInspection.codeCandidates[0]) { setMatchedCode(pageInspection.codeCandidates[0]); setCodeVerified(false); } if (pageInspection.availabilityText) setRawAvailability(pageInspection.availabilityText); setProductUrl(pageInspection.url); }}>Copy findings into evidence form</button><a href={pageInspection.url} target="_blank" rel="noreferrer">Open inspected page</a></div></div>}
       {tabMessage && <p className="import-hint" role="status">{tabMessage}</p>}
     </div>
+    </>}
     <form className="evidence-entry-form" onSubmit={recordEvidence}>
       <label>Product SKU<select value={sku} onChange={event => setSku(event.target.value)} required>{products.map((product,index) => <option key={product.rowNumber + ":" + index} value={product.sku}>{product.sku || "(blank SKU)"}</option>)}</select></label>
       <label>Supplier step<select value={supplierId} onChange={event => setSupplierId(event.target.value)} required>{rule.supplierSteps.map(step => <option key={step.id} value={step.id}>{step.name}</option>)}</select></label>
