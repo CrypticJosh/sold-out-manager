@@ -16,7 +16,8 @@ export type SupplierSequenceDecision =
 export function resolveSupplierSequence(
   sku: string,
   steps: SupplierStep[],
-  results: SupplierCheckResult[]
+  results: SupplierCheckResult[],
+  expectedCodeForSupplier: (supplierId: string) => string = () => sku.trim()
 ): SupplierSequenceDecision {
   const code = sku.trim();
   if (!code) return { status: "MANUAL_REVIEW", explanation: "The Shopify SKU is blank; supplier checks cannot be sequenced safely." };
@@ -53,8 +54,9 @@ export function resolveSupplierSequence(
       };
     }
 
-    if (result.sku.trim() !== code || !result.matchedCode || result.matchedCode.trim() !== code) {
-      return { status: "MANUAL_REVIEW", result, explanation: `The product code returned by ${step.name} is not an exact match for Shopify SKU ${code}.` };
+    const expectedSupplierCode = expectedCodeForSupplier(step.id).trim();
+    if (result.sku.trim() !== code || !result.matchedCode || result.matchedCode.trim() !== expectedSupplierCode) {
+      return { status: "MANUAL_REVIEW", result, explanation: `The product code returned by ${step.name} does not exactly match the expected supplier code ${expectedSupplierCode} for Shopify SKU ${code}.` };
     }
     if (result.supplierId !== step.id) {
       return { status: "MANUAL_REVIEW", result, explanation: "The supplier result does not match the configured step." };

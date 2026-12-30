@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { SupplierAvailability } from "@sold-out-manager/shared";
 import type { ReviewJob } from "@sold-out-manager/shared";
-import { getManufacturerRule } from "../lib/manufacturers";
+import { getManufacturerRule, getSupplierProductCode } from "../lib/manufacturers";
 import { resolveSupplierSequence } from "../lib/supplierSequence";
 import { deleteSupplierEvidence, listSupplierEvidence, saveSupplierEvidence, type StoredSupplierEvidence } from "../lib/jobStore";
 import { activateSupplierTab, closeSupplierTab, inspectGaugemasterTab, listSupplierTabs, openSupplierTab, searchGaugemasterBySku } from "../lib/connectorClient";
@@ -14,7 +14,7 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
   const [evidence, setEvidence] = useState<StoredSupplierEvidence[]>([]);
   const [sku, setSku] = useState(products[0]?.sku ?? "");
   const [supplierId, setSupplierId] = useState(rule?.supplierSteps[0]?.id ?? "");
-  const [matchedCode, setMatchedCode] = useState(products[0]?.sku ?? "");
+  const [matchedCode, setMatchedCode] = useState(getSupplierProductCode(products[0]?.sku ?? "", rule, rule?.supplierSteps[0]?.id ?? ""));
   const [codeVerified, setCodeVerified] = useState(false);
   const [availability, setAvailability] = useState<SupplierAvailability>("AMBIGUOUS");
   const [rawAvailability, setRawAvailability] = useState("");
@@ -42,14 +42,14 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
     return () => { active = false; };
   }, [job.id]);
 
-  useEffect(() => { setMatchedCode(sku); setCodeVerified(false); }, [sku]);
+  useEffect(() => { setMatchedCode(getSupplierProductCode(sku, rule, supplierId)); setCodeVerified(false); }, [sku, supplierId, rule]);
   useEffect(() => {
     setSku(products[0]?.sku ?? "");
     setSupplierId(rule?.supplierSteps[0]?.id ?? "");
   }, [job.id]);
 
   const productEvidence = useMemo(() => evidence.filter(item => item.result.sku === sku), [evidence, sku]);
-  const sequenceDecision = useMemo(() => resolveSupplierSequence(sku, rule?.supplierSteps ?? [], productEvidence.map(item => item.result)), [sku, rule, productEvidence]);
+  const sequenceDecision = useMemo(() => resolveSupplierSequence(sku, rule?.supplierSteps ?? [], productEvidence.map(item => item.result), id => getSupplierProductCode(sku, rule, id)), [sku, rule, productEvidence]);
   const selectedSupplier = rule?.supplierSteps.find(step => step.id === supplierId);
 
   async function handleOpenSupplierTab() {
@@ -75,10 +75,11 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
   async function handleSearchGaugemaster() {
     if (!sku.trim()) return;
     setTabBusy(true); setTabMessage(""); setPageInspection(undefined);
-    const response = await searchGaugemasterBySku(sku);
+    const supplierCode = getSupplierProductCode(sku, rule, "gaugemaster");
+    const response = await searchGaugemasterBySku(supplierCode);
     if (response.ok && typeof response.tabId === "number") {
       setManagedTabId(response.tabId);
-      setTabMessage(`Gaugemaster search opened for SKU ${sku}. Check the result and open the exact matching product.`);
+      setTabMessage(`Gaugemaster search opened for supplier code ${supplierCode} (Shopify SKU ${sku}). Check the result and open the exact matching product.`);
     } else setTabMessage(response.error || "Could not start Gaugemaster search.");
     setTabBusy(false);
   }
@@ -103,7 +104,8 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
   async function recordEvidence(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedSupplier || !sku.trim() || !rawAvailability.trim()) return;
-    if (matchedCode.trim() !== sku.trim()) { setError("The supplier product code must exactly match the Shopify SKU before saving evidence."); return; }
+    const expectedSupplierCode = getSupplierProductCode(sku, rule, supplierId);
+    if (matchedCode.trim() !== expectedSupplierCode) { setError(`The supplier product code must exactly match ${expectedSupplierCode} for Shopify SKU ${sku}.`); return; }
     if (!codeVerified) { setError("Confirm that you have visually checked the exact product code on the supplier page."); return; }
     setSaving(true); setError("");
     const item: StoredSupplierEvidence = {
@@ -143,8 +145,8 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
     <div className="supplier-tab-controls">
       <div className="eyebrow">BROWSER TAB CONTROL</div>
       <div className="supplier-search-row">
-        <div><strong>Search Gaugemaster Trade</strong><p className="import-hint">Search the selected Shopify SKU in Gaugemaster using your normal logged-in browser session.</p></div>
-        <button className="primary-button" type="button" disabled={tabBusy || !sku.trim() || supplierId !== "gaugemaster"} onClick={handleSearchGaugemaster}>{tabBusy ? "Opening…" : `Search Gaugemaster for ${sku || "SKU"}`}</button>
+        <div><strong>Search Gaugemaster Trade</strong><p className="import-hint">Searches using Gaugemaster’s product code, with our internal manufacturer prefix removed where configured. The Shopify SKU remains unchanged.</p></div>
+        <button className="primary-button" type="button" disabled={tabBusy || !sku.trim() || supplierId !== "gaugemaster"} onClick={handleSearchGaugemaster}>{tabBusy ? "Opening…" : `Search Gaugemaster for ${getSupplierProductCode(sku, rule, "gaugemaster") || "product code"}`}</button>
       </div>
       <p className="import-hint">Open a supplier page in your normal browser session. You remain in control of login, search and product-code verification.</p>
       <div className="supplier-tab-input-row">
@@ -173,12 +175,12 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
     <form className="evidence-entry-form" onSubmit={recordEvidence}>
       <label>Product SKU<select value={sku} onChange={event => setSku(event.target.value)} required>{products.map((product,index) => <option key={product.rowNumber + ":" + index} value={product.sku}>{product.sku || "(blank SKU)"}</option>)}</select></label>
       <label>Supplier step<select value={supplierId} onChange={event => setSupplierId(event.target.value)} required>{rule.supplierSteps.map(step => <option key={step.id} value={step.id}>{step.name}</option>)}</select></label>
-      <label>Code shown by supplier<input value={matchedCode} onChange={event => { setMatchedCode(event.target.value); setCodeVerified(false); }} placeholder="Exact supplier product code"/></label>
-      <label className="evidence-code-confirmation"><input type="checkbox" checked={codeVerified} onChange={event => setCodeVerified(event.target.checked)} /> I have visually verified that the supplier code exactly matches the Shopify SKU.</label>
+      <label>Code shown by supplier<input value={matchedCode} onChange={event => { setMatchedCode(event.target.value); setCodeVerified(false); }} placeholder={`Expected supplier code: ${getSupplierProductCode(sku, rule, supplierId)}`}/></label>
+      <label className="evidence-code-confirmation"><input type="checkbox" checked={codeVerified} onChange={event => setCodeVerified(event.target.checked)} /> I have visually verified that the supplier code matches the expected supplier code for this Shopify SKU.</label>
       <label>Observed availability<select value={availability} onChange={event => setAvailability(event.target.value as SupplierAvailability)}>{AVAILABILITY.map(value => <option key={value} value={value}>{value.replaceAll("_"," ")}</option>)}</select></label>
       <label className="evidence-wide">Raw supplier wording<input value={rawAvailability} onChange={event => setRawAvailability(event.target.value)} placeholder="e.g. In stock, Out of stock, Available to order" required/></label>
       <label className="evidence-wide">Product URL (optional)<input type="url" value={productUrl} onChange={event => setProductUrl(event.target.value)} placeholder="https://…"/></label>
-      <div className="evidence-form-actions"><span>Recorded as manual evidence</span><button className="primary-button" type="submit" disabled={saving || !rawAvailability.trim() || !codeVerified || matchedCode.trim() !== sku.trim()}>{saving ? "Saving…" : "Save evidence"}</button></div>
+      <div className="evidence-form-actions"><span>Recorded as manual evidence</span><button className="primary-button" type="submit" disabled={saving || !rawAvailability.trim() || !codeVerified || matchedCode.trim() !== getSupplierProductCode(sku, rule, supplierId)}>{saving ? "Saving…" : "Save evidence"}</button></div>
     </form>
     <div className={"supplier-sequence-status sequence-" + sequenceDecision.status.toLowerCase()}>
       <div className="eyebrow">ORDERED SUPPLIER WORKFLOW</div>

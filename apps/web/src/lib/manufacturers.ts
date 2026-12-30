@@ -40,6 +40,8 @@ export interface ManufacturerRule {
   recommendation: RecommendationPolicy;
   quantityRule?: SupplierQuantityRule;
   requireExactCode: boolean;
+  /** Supplier-specific prefix used only to derive the code shown on that supplier site. */
+  supplierCodePrefixes?: Record<string, string>;
   specialHandling?: string[];
   notes: string[];
 }
@@ -59,7 +61,8 @@ export const INITIAL_MANUFACTURER_RULES: ManufacturerRule[] = [
     id: "kato", name: "Kato", pilotOrder: 1,
     supplierSteps: [{ id: "gaugemaster", name: "Gaugemaster", method: "LIVE_SITE" }],
     stockLists: [], recommendation: archiveWhenUnavailable, requireExactCode: true,
-    notes: ["Check Gaugemaster first."]
+    supplierCodePrefixes: { gaugemaster: "KAT-" },
+    notes: ["Check Gaugemaster first. Internal KAT- SKU prefix is not part of the Gaugemaster product code."]
   },
   {
     id: "lionheart", name: "Lionheart", pilotOrder: 2,
@@ -163,4 +166,11 @@ export function validateManufacturerRegistry(rules: ManufacturerRule[] = INITIAL
     }
   }
   return errors;
+}
+
+/** Return the supplier-facing code without changing the canonical Shopify SKU. */
+export function getSupplierProductCode(sku: string, rule: ManufacturerRule | undefined, supplierId: string): string {
+  const code = sku.trim();
+  const prefix = rule?.supplierCodePrefixes?.[supplierId];
+  return prefix && code.toUpperCase().startsWith(prefix.toUpperCase()) ? code.slice(prefix.length) : code;
 }
