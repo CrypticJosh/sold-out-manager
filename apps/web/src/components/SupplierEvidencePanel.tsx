@@ -27,6 +27,10 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
   }, [job.id]);
 
   useEffect(() => { setMatchedCode(sku); }, [sku]);
+  useEffect(() => {
+    setSku(products[0]?.sku ?? "");
+    setSupplierId(rule?.supplierSteps[0]?.id ?? "");
+  }, [job.id]);
 
   const productEvidence = useMemo(() => evidence.filter(item => item.result.sku === sku), [evidence, sku]);
   const selectedSupplier = rule?.supplierSteps.find(step => step.id === supplierId);
