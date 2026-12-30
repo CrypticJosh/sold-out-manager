@@ -56,6 +56,16 @@ export interface ProductReview {
 
 export type JobStatus = "DRAFT" | "READY" | "RUNNING" | "PAUSED" | "REVIEW" | "COMPLETED" | "FAILED";
 
+export interface JobProductSnapshot {
+  rowNumber: number;
+  sku: string;
+  vendor: string;
+  tags: string[];
+  warehouse: number | null;
+  shop: number | null;
+  station: number | null;
+}
+
 export interface ReviewJob {
   id: string;
   manufacturer: string;
@@ -68,4 +78,5 @@ export interface ReviewJob {
   currentStep?: string;
   lastError?: string | null;
   completedAt?: string | null;
+  productRows?: JobProductSnapshot[];
 }
