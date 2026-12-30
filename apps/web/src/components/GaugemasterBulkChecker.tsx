@@ -90,7 +90,7 @@ export function GaugemasterBulkChecker({ job, onEvidenceSaved }: { job: ReviewJo
 
         let item: StoredSupplierEvidence;
         try {
-          const response = await searchGaugemasterBySku(expectedCode, tabId);
+          const response = await searchGaugemasterBySku(expectedCode, tabId, job.manufacturerId);
           if (response.ok && Number.isInteger(response.tabId)) tabId = response.tabId;
           const lookup = response.lookup;
           const inspection = lookup?.inspection;
