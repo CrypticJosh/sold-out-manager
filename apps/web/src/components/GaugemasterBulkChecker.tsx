@@ -167,8 +167,14 @@ export function GaugemasterBulkChecker({ job, onEvidenceSaved }: { job: ReviewJo
   }
 
   const sameQueue = checkpoint?.queueSkus?.join("\\n") === queueSkus.join("\\n");
-  const done = sameQueue ? checkpoint?.nextIndex ?? 0 : 0;
-  const percent = queue.length ? Math.round((done / queue.length) * 100) : 0;
+  // Keep the completed run's original queue snapshot for reporting. Its
+  // products leave the live queue as soon as their evidence is saved.
+  const hasCompletedBatch = checkpoint?.status === "COMPLETED" && (checkpoint.total ?? 0) > 0;
+  const displayedTotal = hasCompletedBatch ? checkpoint.total : queue.length;
+  const done = hasCompletedBatch
+    ? Math.min(checkpoint.nextIndex, displayedTotal)
+    : sameQueue ? checkpoint?.nextIndex ?? 0 : 0;
+  const percent = displayedTotal ? Math.round((done / displayedTotal) * 100) : 0;
   if (!rule || !rule.supplierSteps.some(step => step.id === "gaugemaster") || !products.length) return null;
 
   return <section className="supplier-tab-controls gaugemaster-bulk-checker">
@@ -178,12 +184,15 @@ export function GaugemasterBulkChecker({ job, onEvidenceSaved }: { job: ReviewJo
       <div className="supplier-batch-actions">
         {running
           ? <button className="quiet-button" type="button" onClick={pauseBatch}>Pause batch</button>
-          : <button className="primary-button" type="button" disabled={!queue.length || done >= queue.length} onClick={startOrResume}>{done ? "Resume batch" : "Start bulk check"}</button>}
+          : <button className="primary-button" type="button" disabled={!queue.length || (!hasCompletedBatch && done >= queue.length)} onClick={startOrResume}>{!queue.length ? "No tasks to check" : done ? "Resume batch" : "Start bulk check"}</button>}
       </div>
     </div>
     <div className="supplier-batch-progress" role="progressbar" aria-valuemin={0} aria-valuemax={products.length} aria-valuenow={done}>
       <div className="supplier-batch-progress-track"><span style={{ width: `${percent}%` }} /></div>
-      <small>{done} of {queue.length} queued Gaugemaster tasks processed · {percent}% · {checkpoint?.status ?? "NOT STARTED"}</small>
+      <small>{hasCompletedBatch
+        ? `Last batch: ${done.toLocaleString()} of ${displayedTotal.toLocaleString()} tasks processed · ${percent}% · COMPLETED`
+        : `${done.toLocaleString()} of ${queue.length.toLocaleString()} queued Gaugemaster tasks processed · ${percent}% · ${checkpoint?.status ?? "NOT STARTED"}`}</small>
+      {!queue.length && <small>No products currently need a Gaugemaster check. Existing verified results are retained and won't be checked again.</small>}
     </div>
     {checkpoint?.lastSku && <small>Last processed SKU: {checkpoint.lastSku}</small>}
     {message && <p className="import-hint" role="status">{message}</p>}
