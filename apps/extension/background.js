@@ -45,7 +45,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message?.type === "SOM_CONNECTOR_PING") {
-    sendResponse({ ok: true, connector: "sold-out-manager", version: "0.7.3" });
+    sendResponse({ ok: true, connector: "sold-out-manager", version: "0.7.4" });
     return false;
   }
 
@@ -57,7 +57,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return false;
     }
     const url = new URL("https://www.gaugemastertrade.com/catalogsearch/result/");
-    url.searchParams.set("q", sku);
+    // Gaugemaster indexes Kato spare parts by the label "SPARE <suffix>",
+    // whereas Shopify carries them as 800-<suffix>. Search using the supplier's
+    // actual catalogue wording but keep the original expected code for matching.
+    const searchTerm = /^800-[A-Za-z0-9][A-Za-z0-9._/-]*$/i.test(sku)
+      ? "SPARE " + sku.slice(4)
+      : sku;
+    url.searchParams.set("q", searchTerm);
     const requestedTabId = Number.isInteger(message.reuseTabId) ? message.reuseTabId : null;
     const openSearchTab = async tab => {
       if (chrome.runtime.lastError || !Number.isInteger(tab?.id)) {

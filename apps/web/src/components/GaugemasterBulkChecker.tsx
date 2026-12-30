@@ -100,11 +100,9 @@ export function GaugemasterBulkChecker({ job, onEvidenceSaved }: { job: ReviewJo
             inspection.codeCandidates.some(candidate => isSupplierProductCodeMatch(candidate, expectedCode, rule, "gaugemaster"));
           const availability = exact && raw
             ? classifyWording(raw)
-            : lookup?.status === "NO_EXACT_MATCH"
-              ? "UNAVAILABLE"
-              : lookup?.status === "PAGE_LOAD_FAILED" || lookup?.status === "PAGE_INSPECTION_FAILED" || lookup?.status === "PAGE_UNAVAILABLE"
-                ? "CHECK_FAILED"
-                : "AMBIGUOUS";
+            : lookup?.status === "PAGE_LOAD_FAILED" || lookup?.status === "PAGE_INSPECTION_FAILED" || lookup?.status === "PAGE_UNAVAILABLE"
+              ? "CHECK_FAILED"
+              : "AMBIGUOUS";
           item = {
             id: `batch:${job.id}:${product.sku}`, jobId: job.id, recordedAt: new Date().toISOString(), recordedBy: "BROWSER_EXTENSION",
             result: {
@@ -112,11 +110,11 @@ export function GaugemasterBulkChecker({ job, onEvidenceSaved }: { job: ReviewJo
               matchedCode: exact ? inspection?.codeCandidates.find(candidate => isSupplierProductCodeMatch(candidate, expectedCode, rule, "gaugemaster")) ?? null : null,
               availability, rawAvailability: raw || lookup?.note || response.error || "No verified stock wording was returned.",
               productUrl: inspection?.url ?? lookup?.productUrl ?? null, checkedAt: new Date().toISOString(),
-              matchType: exact ? "EXACT_PRODUCT" : lookup?.status === "NO_EXACT_MATCH" ? "NO_EXACT_RESULT" : undefined,
+              matchType: exact ? "EXACT_PRODUCT" : undefined,
               detail: exact
                 ? "Captured by the browser extension after exact product-code verification. Availability was classified from visible supplier wording; review ambiguous wording before acting."
                 : lookup?.status === "NO_EXACT_MATCH"
-                  ? "The exact supplier code was not present in the first 10 Gaugemaster search results. Per the agreed cutoff, this product is recorded as unavailable."
+                  ? "No exact supplier product was found in the currently rendered Gaugemaster search results. This is not proof of unavailability; the item requires manual review."
                   : "Automated check could not verify an exact product and stock result. No stock conclusion has been made."
             }
           };
