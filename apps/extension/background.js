@@ -45,7 +45,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message?.type === "SOM_CONNECTOR_PING") {
-    sendResponse({ ok: true, connector: "sold-out-manager", version: "0.6.1" });
+    sendResponse({ ok: true, connector: "sold-out-manager", version: "0.6.2" });
     return false;
   }
 
@@ -101,9 +101,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         }});
         return;
       }
-      const searchResult = await new Promise(resolve => chrome.tabs.sendMessage(tabId, {
-        type: "SOM_GAUGEMASTER_RESOLVE_SEARCH", expectedCode
-      }, response => resolve(chrome.runtime.lastError ? null : response)));
+      let searchResult = null;
+      // Magento can finish its initial document load before its product cards
+      // are rendered. Retry a clean NO_EXACT_MATCH briefly; never retry or
+      // override an ambiguous result.
+      for (let attempt = 0; attempt < 7; attempt += 1) {
+        searchResult = await new Promise(resolve => chrome.tabs.sendMessage(tabId, {
+          type: "SOM_GAUGEMASTER_RESOLVE_SEARCH", expectedCode
+        }, response => resolve(chrome.runtime.lastError ? null : response)));
+        if (!searchResult || searchResult.status !== "NO_EXACT_MATCH" || attempt === 6) break;
+        await new Promise(resolve => setTimeout(resolve, 900));
+      }
       if (!searchResult || searchResult.status !== "EXACT_MATCH" || searchResult.matches?.length !== 1) {
         sendResponse({ ok: true, lookup: {
           status: searchResult?.status ?? "PAGE_UNAVAILABLE",
