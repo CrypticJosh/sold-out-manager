@@ -4,7 +4,7 @@ type ConnectorResponse = {
   url?: string;
   error?: string | null;
   tabs?: Array<{ tabId: number; url: string; title: string }>;
-  inspection?: { pageTitle: string; url: string; productName: string; codeCandidates: string[]; availabilityText: string; structuredProductFound: boolean; note: string; exactCodeVerified?: boolean; expectedCode?: string; status?: string };
+  inspection?: { pageTitle?: string; url: string; productName: string; codeCandidates: string[]; availabilityText?: string; stockAvailability?: string; eta?: string; structuredProductFound?: boolean; note: string; exactCodeVerified?: boolean; expectedCode?: string; status?: string };
   lookup?: { status: string; expectedCode: string; productUrl?: string; inspection?: ConnectorResponse["inspection"]; note: string; searchResult?: { status: string; matches?: Array<{ url: string; label: string }> } };
 };
 
@@ -89,4 +89,9 @@ export function runGaugemasterLookup(tabId: number, expectedCode: string): Promi
     return Promise.resolve({ ok: false, error: "A managed Gaugemaster tab and supplier product code are required." });
   }
   return sendConnectorCommand("SOM_RUN_GAUGEMASTER_LOOKUP", { tabId, expectedCode: expectedCode.trim() }, 40000);
+}
+
+export async function runBachmannLookup(sku: string, reuseTabId?: number): Promise<ConnectorResponse> {
+  if (!sku.trim()) return { ok:false,error:"A Bachmann product SKU is required." };
+  return sendConnectorCommand("SOM_RUN_BACHMANN_LOOKUP",{sku:sku.trim(),...(reuseTabId===undefined?{}:{reuseTabId})},60000);
 }
