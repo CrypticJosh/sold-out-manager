@@ -436,3 +436,6 @@ h2 { font-size:18px; }
 
 .supplier-inspection-actions { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-top:4px; }
 .supplier-inspection-actions a { font-size:12px; }
+
+.evidence-code-confirmation { grid-column:1 / -1; display:flex; align-items:flex-start; gap:9px; color:var(--muted); font-size:12px; line-height:1.45; }
+.evidence-code-confirmation input { width:16px; height:16px; flex:0 0 auto; margin:1px 0 0; accent-color:var(--accent); }
