@@ -4,7 +4,7 @@ import {
   CircleHelp, Moon, PackageSearch, Search, Sun, Upload, Workflow, X, Trash2
 } from "lucide-react";
 import { parseShopifyExport, type ImportDisposition, type ImportResult } from "./lib/productImport";
-import { clearImport, clearLocalWorkspace, loadImport, saveImport, listReviewJobs, saveReviewJob } from "./lib/jobStore";
+import { clearImport, clearLocalWorkspace, loadImport, saveImport, listReviewJobs, saveReviewJob, deleteReviewJob } from "./lib/jobStore";
 import { INITIAL_MANUFACTURER_RULES, getManufacturerRule } from "./lib/manufacturers";
 import { buildManufacturerJobDraft } from "./lib/jobSelection";
 import type { ReviewJob } from "@sold-out-manager/shared";
@@ -128,6 +128,17 @@ function App() {
     }
   }
 
+  async function handleDeleteJob(job: ReviewJob) {
+    if (!window.confirm(`Delete the saved ${job.manufacturer} review job and its uploaded stock-list files? This cannot be undone.`)) return;
+    try {
+      await deleteReviewJob(job.id);
+      setSavedJobs(current => current.filter(item => item.id !== job.id));
+      setJobError("");
+    } catch (error) {
+      setJobError(error instanceof Error ? error.message : "Could not delete the saved job.");
+    }
+  }
+
   async function handleResetWorkspace() {
     setResetting(true); setResetError("");
     try {
@@ -248,7 +259,7 @@ function App() {
               </div>
             </div>
             {jobError && <div className="import-error"><AlertTriangle size={16}/>{jobError}</div>}
-            {savedJobs.length > 0 && <div className="saved-jobs"><div className="eyebrow">SAVED JOBS IN THIS BROWSER</div>{savedJobs.slice(0, 8).map(job => <div className="saved-job-row" key={job.id}><div><strong>{job.manufacturer}</strong><small>{job.totalProducts.toLocaleString()} products · {job.currentStep ?? "Draft setup"}</small></div><span className="step-label">{job.status}</span><time>{new Date(job.updatedAt).toLocaleString()}</time></div>)}</div>}
+            {savedJobs.length > 0 && <div className="saved-jobs"><div className="eyebrow">SAVED JOBS IN THIS BROWSER</div>{savedJobs.slice(0, 8).map(job => <div className="saved-job-row" key={job.id}><div><strong>{job.manufacturer}</strong><small>{job.totalProducts.toLocaleString()} products · {job.currentStep ?? "Draft setup"}</small></div><span className="step-label">{job.status}</span><time>{new Date(job.updatedAt).toLocaleString()}</time><button className="job-delete-button" type="button" aria-label={`Delete ${job.manufacturer} saved job`} title="Delete saved job and its uploaded files" onClick={() => handleDeleteJob(job)}><Trash2 size={15}/></button></div>)}</div>}
           </section>
           <StockListUploads jobs={savedJobs} />
           <section className="content-grid">
