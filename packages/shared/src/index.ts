@@ -59,9 +59,13 @@ export type JobStatus = "DRAFT" | "READY" | "RUNNING" | "PAUSED" | "REVIEW" | "C
 export interface ReviewJob {
   id: string;
   manufacturer: string;
+  manufacturerId?: string;
   status: JobStatus;
   createdAt: string;
   updatedAt: string;
   totalProducts: number;
   processedProducts: number;
+  currentStep?: string;
+  lastError?: string | null;
+  completedAt?: string | null;
 }
