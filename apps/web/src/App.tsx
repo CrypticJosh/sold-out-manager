@@ -132,8 +132,16 @@ function App() {
     setResetting(true); setResetError("");
     try {
       await clearLocalWorkspace();
+      // Keep only the user's chosen colour theme; remove any other app-local
+      // preferences/cache keys so reset returns this origin to first-run state.
+      for (const key of Object.keys(localStorage)) {
+        if (key !== "som-theme") localStorage.removeItem(key);
+      }
+      sessionStorage.clear();
       setResult(null); setSavedJobs([]); setQuery(""); setVendor("ALL"); setFilter("ELIGIBLE"); setPage(0);
       setImportError(""); setStorageError(""); setJobError(""); setSelectedVendorForJob("");
+      setSelectedManufacturerId(INITIAL_MANUFACTURER_RULES[0].id);
+      setConnectorConnected(false);
       if (fileInput.current) fileInput.current.value = "";
       setResetDialogOpen(false);
     } catch (error) {
