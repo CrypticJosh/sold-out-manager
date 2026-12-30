@@ -1,5 +1,15 @@
 # Sold Out Manager Connector
 
+
+## Version 0.7.0
+
+- Adds a read-only Bachmann Europe adapter for Scenecraft and other configured Bachmann brands.
+- Uses the signed-in browser session, submits the supplier SKU through the visible site search, opens only one exact product-code result, then verifies the SKU again on the product page.
+- Captures both Stock Availability and ETA. The web app applies the agreed Scenecraft rule: In stock = available; Out of stock + ETA Arrived = discontinued; Out of stock + any other non-empty ETA = preorder.
+- Missing fields, unrecognised wording, ambiguous results and technical failures remain manual review; the connector never guesses an unavailable result.
+- Batch evidence is saved against the canonical Shopify SKU and progress is checkpointed after each product.
+
+
 ## Version 0.6.6
 
 - Gaugemaster Kato product-page verification recognises the supplier's internal `K`-prefixed SKU (for example `K10-008A`) as the manufacturer-facing code (`10-008A`) only when the page identifies the product as Kato. The detected supplier SKU is still retained for evidence; unrelated products do not receive this equivalence.
