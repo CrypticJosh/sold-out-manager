@@ -45,7 +45,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message?.type === "SOM_CONNECTOR_PING") {
-    sendResponse({ ok: true, connector: "sold-out-manager", version: "0.7.0" });
+    sendResponse({ ok: true, connector: "sold-out-manager", version: "0.7.2" });
     return false;
   }
 
@@ -59,6 +59,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const url = new URL("https://www.gaugemastertrade.com/catalogsearch/result/");
     url.searchParams.set("q", sku);
     const requestedTabId = Number.isInteger(message.reuseTabId) ? message.reuseTabId : null;
+    const requestedTabIsManaged = requestedTabId !== null && (await getManagedTabs()).includes(requestedTabId);
     const openSearchTab = async tab => {
       if (chrome.runtime.lastError || !Number.isInteger(tab?.id)) {
         sendResponse({ ok: false, error: chrome.runtime.lastError?.message ?? "Could not open Gaugemaster search." });
@@ -74,25 +75,22 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     };
     (async () => {
       const ids = await getManagedTabs();
-      // Prefer the caller's tab ID, but recover automatically if the page
-      // checkpoint or service-worker session has a stale/missing ID. Search
-      // both the managed registry and existing browser tabs before creating
-      // anything: a Gaugemaster tab already open is always reusable.
-      let reuseTabId = requestedTabId;
-      const candidates = [...new Set([
-        ...(Number.isInteger(reuseTabId) ? [reuseTabId] : []),
-        ...ids,
-        ...(await chrome.tabs.query({})).map(tab => tab.id).filter(Number.isInteger)
-      ])];
-      for (const id of candidates) {
+      // Only reuse tabs explicitly registered as managed by this extension.
+      // Never scan all browser tabs: a user may have an independent supplier
+      // tab open in another Opera workspace which must remain untouched.
+      let reuseTabId = requestedTabIsManaged ? requestedTabId : null;
+      for (const id of [...ids]) {
         try {
           const tab = await chrome.tabs.get(id);
           const host = new URL(tab.url ?? "").hostname;
           if (host === "www.gaugemastertrade.com" || host === "gaugemastertrade.com") {
-            reuseTabId = id;
-            break;
+            if (reuseTabId === null || id === requestedTabId) reuseTabId = id;
+          } else if (id === reuseTabId) {
+            reuseTabId = null;
           }
-        } catch { /* stale tab ID; continue looking */ }
+        } catch {
+          if (id === reuseTabId) reuseTabId = null;
+        }
       }
       if (reuseTabId !== null) {
         try {
