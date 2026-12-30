@@ -4,7 +4,8 @@ type ConnectorResponse = {
   url?: string;
   error?: string | null;
   tabs?: Array<{ tabId: number; url: string; title: string }>;
-  inspection?: { pageTitle: string; url: string; productName: string; codeCandidates: string[]; availabilityText: string; structuredProductFound: boolean; note: string };
+  inspection?: { pageTitle: string; url: string; productName: string; codeCandidates: string[]; availabilityText: string; structuredProductFound: boolean; note: string; exactCodeVerified?: boolean; expectedCode?: string; status?: string };
+  lookup?: { status: string; expectedCode: string; productUrl?: string; inspection?: ConnectorResponse["inspection"]; note: string; searchResult?: { status: string; matches?: Array<{ url: string; label: string }> } };
 };
 
 function sendConnectorCommand(type: string, payload: Record<string, unknown> = {}, timeoutMs = 10000): Promise<ConnectorResponse> {
@@ -71,4 +72,11 @@ export function searchGaugemasterBySku(supplierCode: string): Promise<ConnectorR
 
 export function inspectGaugemasterTab(tabId?: number): Promise<ConnectorResponse> {
   return sendConnectorCommand("SOM_INSPECT_GAUGEMASTER_TAB", tabId === undefined ? {} : { tabId });
+}
+
+export function runGaugemasterLookup(tabId: number, expectedCode: string): Promise<ConnectorResponse> {
+  if (!Number.isInteger(tabId) || !expectedCode.trim()) {
+    return Promise.resolve({ ok: false, error: "A managed Gaugemaster tab and supplier product code are required." });
+  }
+  return sendConnectorCommand("SOM_RUN_GAUGEMASTER_LOOKUP", { tabId, expectedCode: expectedCode.trim() }, 40000);
 }

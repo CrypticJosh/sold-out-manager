@@ -1,42 +1,101 @@
-// Read-only, operator-initiated inspection of the currently visible Gaugemaster Trade page.
-function collectGaugemasterPage() {
-  const text = (document.body?.innerText ?? "").replace(/\s+/g, " ").trim();
-  const structured = [];
+// Conservative, read-only Gaugemaster page adapter.
+// It never classifies stock or submits evidence. Exact-match resolution only
+// returns a product URL when one unambiguous result can be proven from visible DOM.
+function normaliseCode(value) {
+  return String(value ?? "").trim().toUpperCase();
+}
+function exactCodeInText(value, expected) {
+  const text = String(value ?? "").toUpperCase();
+  const code = normaliseCode(expected);
+  if (!code) return false;
+  const index = text.indexOf(code);
+  if (index < 0) return false;
+  const before = index === 0 ? "" : text[index - 1];
+  const after = text[index + code.length] ?? "";
+  return (!before || !/[A-Z0-9]/.test(before)) && (!after || !/[A-Z0-9]/.test(after));
+}
+function collectStructuredProducts() {
+  const products = [];
   for (const node of document.querySelectorAll('script[type="application/ld+json"]')) {
     try {
       const parsed = JSON.parse(node.textContent ?? "null");
       const visit = value => {
         if (!value || typeof value !== "object") return;
         if (Array.isArray(value)) return value.forEach(visit);
-        if (String(value["@type"] ?? "").toLowerCase().includes("product")) structured.push(value);
+        const type = value["@type"];
+        if ((Array.isArray(type) ? type : [type]).some(item => String(item ?? "").toLowerCase() === "product")) products.push(value);
         Object.values(value).forEach(visit);
       };
       visit(parsed);
     } catch { /* Ignore invalid or unrelated structured data. */ }
   }
+  return products;
+}
+function inspectProductPage(expectedCode) {
+  const structured = collectStructuredProducts();
   const product = structured[0] ?? {};
   const meta = selector => document.querySelector(selector)?.getAttribute("content")?.trim() ?? "";
-  const codeCandidates = [
+  const candidates = [
     product.sku, product.mpn, product.productID,
-    meta('meta[itemprop="sku"]'), meta('meta[property="product:retailer_item_id"]'),
-    meta('meta[name="sku"]')
+    meta('meta[itemprop="sku"]'), meta('meta[property="product:retailer_item_id"]'), meta('meta[name="sku"]')
   ].filter(value => typeof value === "string" || typeof value === "number").map(String).filter(Boolean);
-  const codeLabel = text.match(/(?:product\s*(?:code|ref(?:erence)?|number)|item\s*code|sku)\s*[:#-]?\s*([A-Z0-9][A-Z0-9._/-]{1,})/i);
-  if (codeLabel?.[1]) codeCandidates.push(codeLabel[1]);
-  const availability = product.offers?.availability ?? product.offers?.[0]?.availability ?? meta('meta[property="product:availability"]') ?? "";
-  const availabilityText = [String(availability), ...Array.from(document.querySelectorAll('[class*="stock"],[id*="stock"],[class*="avail"],[id*="avail"]')).slice(0,8).map(el => el.textContent ?? "")].join(" ").replace(/\s+/g," ").trim().slice(0,500);
+  const bodyText = (document.body?.innerText ?? "").replace(/\s+/g, " ").trim();
+  const labelled = bodyText.match(/(?:product\s*(?:code|ref(?:erence)?|number)|item\s*code|sku)\s*[:#-]?\s*([A-Z0-9][A-Z0-9._/-]{1,})/i);
+  if (labelled?.[1]) candidates.push(labelled[1]);
+  const codeCandidates = [...new Set(candidates.map(value => value.trim()).filter(Boolean))].slice(0, 12);
+  const expected = normaliseCode(expectedCode);
+  const exactCodeVerified = codeCandidates.some(value => normaliseCode(value) === expected);
+  const offer = Array.isArray(product.offers) ? product.offers[0] : product.offers;
+  const structuredAvailability = offer?.availability ?? meta('meta[property="product:availability"]');
+  const stockNodes = Array.from(document.querySelectorAll('[class*="stock" i],[id*="stock" i],[class*="avail" i],[id*="avail" i]'))
+    .filter(el => el.getClientRects().length && (el.innerText ?? el.textContent ?? "").trim())
+    .slice(0, 12).map(el => (el.innerText ?? el.textContent ?? "").replace(/\s+/g, " ").trim()).filter(Boolean);
+  const wording = [...new Set([String(structuredAvailability ?? ""), ...stockNodes])].filter(Boolean).join(" | ").slice(0, 700);
   return {
-    pageTitle: document.title,
-    url: location.href,
-    productName: String(product.name ?? meta('meta[property="og:title"]') ?? "").slice(0,240),
-    codeCandidates: [...new Set(codeCandidates)].slice(0,8),
-    availabilityText,
-    structuredProductFound: structured.length > 0,
-    note: "Read-only page inspection. Product code and stock wording must be checked by the operator; no availability decision is made automatically."
+    pageTitle: document.title, url: location.href,
+    productName: String(product.name ?? meta('meta[property="og:title"]') ?? document.querySelector("h1")?.textContent ?? "").trim().slice(0, 240),
+    expectedCode: String(expectedCode ?? ""), codeCandidates,
+    exactCodeVerified, structuredProductFound: structured.length > 0,
+    availabilityText: wording,
+    status: !exactCodeVerified ? "CODE_MISMATCH" : !wording ? "STOCK_UNCLEAR" : "EXACT_PRODUCT_INSPECTED",
+    note: "Supplier wording is captured verbatim. The operator must interpret availability and explicitly save evidence."
+  };
+}
+function resolveExactSearchResult(expectedCode) {
+  const candidates = new Map();
+  for (const anchor of document.querySelectorAll("a[href]")) {
+    const href = anchor.href;
+    if (!href) continue;
+    let parsedHref;
+    try { parsedHref = new URL(href); } catch { continue; }
+    if (parsedHref.protocol !== "https:" || !["www.gaugemastertrade.com", "gaugemastertrade.com"].includes(parsedHref.hostname)) continue;
+    if (/catalogsearch\/result/i.test(new URL(href).pathname)) continue;
+    const card = anchor.closest('[class*="product"],[class*="item"],li,article') ?? anchor;
+    const searchable = [
+      anchor.innerText, anchor.getAttribute("title"), anchor.getAttribute("aria-label"),
+      card.innerText, card.getAttribute("data-product-sku"), card.getAttribute("data-sku")
+    ].join(" ");
+    if (!exactCodeInText(searchable, expectedCode)) continue;
+    const url = new URL(href);
+    url.hash = "";
+    candidates.set(url.href, { url: url.href, label: (anchor.innerText || card.innerText || "").replace(/\s+/g, " ").trim().slice(0, 220) });
+  }
+  const matches = [...candidates.values()];
+  return {
+    expectedCode: String(expectedCode ?? ""),
+    status: matches.length === 1 ? "EXACT_MATCH" : matches.length === 0 ? "NO_EXACT_MATCH" : "AMBIGUOUS_MATCH",
+    matches: matches.slice(0, 8),
+    note: "Only visible result links containing the complete exact code are considered. No fuzzy or title-only match is followed."
   };
 }
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-  if (message?.type !== "SOM_GAUGEMASTER_READ_PAGE") return false;
-  sendResponse(collectGaugemasterPage());
+  if (message?.type === "SOM_GAUGEMASTER_READ_PAGE") {
+    sendResponse(inspectProductPage(message.expectedCode));
+    return false;
+  }
+  if (message?.type === "SOM_GAUGEMASTER_RESOLVE_SEARCH") {
+    sendResponse(resolveExactSearchResult(message.expectedCode));
+    return false;
+  }
   return false;
 });
