@@ -15,9 +15,13 @@ function supplierCodeAliases(expected) {
   }
   return [...new Set(aliases)];
 }
-function exactCodeInText(value, expected) {
+function exactCodeInText(value, expected, options = {}) {
   const text = String(value ?? "").toUpperCase();
-  return supplierCodeAliases(expected).some(code => {
+  const aliases = supplierCodeAliases(expected);
+  // Gaugemaster search cards can display Kato's internal K-prefixed SKU.
+  // Restrict this alias to cards that identify themselves as Kato.
+  if (options.katoProduct === true) aliases.push("K" + normaliseCode(expected));
+  return aliases.some(code => {
     const index = text.indexOf(code);
     if (index < 0) return false;
     const before = index === 0 ? "" : text[index - 1];
@@ -150,7 +154,8 @@ function resolveExactSearchResult(expectedCode) {
       card.getAttribute("data-sku")
     ].join(" ");
     const explicitSku = normaliseCode(card.getAttribute("data-product-sku") || card.getAttribute("data-sku"));
-    if (!exactCodeInText(cardText, expectedCode) && !exactCodeCandidateMatches(explicitSku, expectedCode)) continue;
+    const katoProduct = /\bkato\b/i.test(cardText);
+    if (!exactCodeInText(cardText, expectedCode, { katoProduct }) && !exactCodeCandidateMatches(explicitSku, expectedCode, { katoProduct })) continue;
     for (const link of card.querySelectorAll(productLinkSelector)) {
       addProductLink(link, cardText);
     }
