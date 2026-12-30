@@ -30,6 +30,8 @@ jobs:
         run: |
           npm audit --json > npm-audit.json || true
           node -e 'const a=require("./npm-audit.json"); console.log("Vulnerability totals:", JSON.stringify(a.metadata?.vulnerabilities ?? {})); for (const [name, item] of Object.entries(a.vulnerabilities ?? {})) console.log(JSON.stringify({name,severity:item.severity,via:item.via,range:item.range,fixAvailable:item.fixAvailable}));'
+      - name: Show audited dependency versions
+        run: npm ls vite vitest @vitest/mocker tinypool esbuild --all || true
       - name: Type-check
         run: npm run typecheck
       - name: Unit tests
