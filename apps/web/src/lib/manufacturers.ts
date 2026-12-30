@@ -1,0 +1,151 @@
+import type { RecommendationPolicy } from "./recommendations";
+
+export type SupplierMethod = "LIVE_SITE" | "STOCK_LIST" | "WHEN_ITS_GONE";
+export type StockListFormat = "CSV" | "XLSX";
+
+export interface StockListRequirement {
+  id: string;
+  label: string;
+  format: StockListFormat;
+  required: boolean;
+  validationNote: string;
+}
+
+export interface SupplierStep {
+  id: string;
+  name: string;
+  method: SupplierMethod;
+  note?: string;
+}
+
+export interface ManufacturerRule {
+  id: string;
+  name: string;
+  /** Display order within the agreed initial pilot scope, not a claim about the full supplier-sheet priority. */
+  pilotOrder: number;
+  supplierSteps: SupplierStep[];
+  stockLists: StockListRequirement[];
+  recommendation: RecommendationPolicy;
+  requireExactCode: boolean;
+  specialHandling?: string[];
+  notes: string[];
+}
+
+const archiveWhenUnavailable: RecommendationPolicy = {
+  availableAction: "CONTINUE_SELLING",
+  unavailableAction: "ARCHIVE"
+};
+
+const markUnavailableWhenGone: RecommendationPolicy = {
+  availableAction: "CONTINUE_SELLING",
+  unavailableAction: "MARK_UNAVAILABLE"
+};
+
+export const INITIAL_MANUFACTURER_RULES: ManufacturerRule[] = [
+  {
+    id: "kato", name: "Kato", pilotOrder: 1,
+    supplierSteps: [{ id: "gaugemaster", name: "Gaugemaster", method: "LIVE_SITE" }],
+    stockLists: [], recommendation: archiveWhenUnavailable, requireExactCode: true,
+    notes: ["Check Gaugemaster first."]
+  },
+  {
+    id: "lionheart", name: "Lionheart", pilotOrder: 2,
+    supplierSteps: [
+      { id: "gaugemaster", name: "Gaugemaster", method: "LIVE_SITE" },
+      { id: "dapol-stock-list", name: "Dapol stock list", method: "STOCK_LIST", note: "Dapol list is published periodically; #D indicates discontinued." }
+    ],
+    stockLists: [{ id: "dapol-stock-list", label: "Dapol stock list", format: "CSV", required: false, validationNote: "Use the latest available Dapol list; #D means discontinued." }],
+    recommendation: archiveWhenUnavailable, requireExactCode: true,
+    notes: ["Dapol stock list is normally updated monthly or every couple of months."]
+  },
+  {
+    id: "oxford-diecast", name: "Oxford Diecast", pilotOrder: 3,
+    supplierSteps: [
+      { id: "oxford-diecast-list", name: "Oxford Diecast stock list", method: "STOCK_LIST" },
+      { id: "gaugemaster", name: "Gaugemaster", method: "LIVE_SITE" },
+      { id: "john-ayrey", name: "John Ayrey", method: "LIVE_SITE" },
+      { id: "cleveland-diecast", name: "Cleveland Diecast", method: "LIVE_SITE" }
+    ],
+    stockLists: [{ id: "oxford-diecast-list", label: "Oxford Diecast stock list", format: "XLSX", required: true, validationNote: "Column mappings must be validated against an actual uploaded workbook before processing." }],
+    recommendation: archiveWhenUnavailable, requireExactCode: true,
+    notes: ["The stock list is manually downloaded from Dropbox for each job."]
+  },
+  {
+    id: "oxford-rail", name: "Oxford Rail", pilotOrder: 4,
+    supplierSteps: [
+      { id: "gaugemaster", name: "Gaugemaster", method: "LIVE_SITE" },
+      { id: "john-ayrey", name: "John Ayrey", method: "LIVE_SITE" }
+    ],
+    stockLists: [], recommendation: archiveWhenUnavailable, requireExactCode: true, notes: []
+  },
+  {
+    id: "rapido-trains-uk", name: "Rapido Trains UK", pilotOrder: 5,
+    supplierSteps: [{ id: "rapido-order-portal", name: "Rapido Order Portal", method: "LIVE_SITE", note: "Availability is read from the order portal, not its search bar." }],
+    stockLists: [], recommendation: archiveWhenUnavailable, requireExactCode: true,
+    specialHandling: ["Rapido portal quantity of 5 or fewer is treated as unavailable."],
+    notes: ["Use Ctrl+F in the order portal to locate the exact code."]
+  },
+  {
+    id: "scalextric", name: "Scalextric", pilotOrder: 6,
+    supplierSteps: [
+      { id: "hornby-stock-list", name: "Hornby stock list", method: "STOCK_LIST", note: "Quantity above zero confirms stock." },
+      { id: "scalextric-site", name: "Scalextric", method: "LIVE_SITE", note: "Fallback when the code is absent from the Hornby list or its quantity is zero." }
+    ],
+    stockLists: [{ id: "hornby-stock-list", label: "Hornby stock list", format: "CSV", required: true, validationNote: "Exact product code; positive quantity is in stock. Zero or absent code triggers the Scalextric site check." }],
+    recommendation: { ...archiveWhenUnavailable, requireApprovalForAvailable: true }, requireExactCode: true,
+    specialHandling: ["If the Scalextric website confirms availability, send the list to Warren before any archive decision."],
+    notes: ["A product present on the Hornby stock list is normally treated as in stock for applicable brands; Scalextric uses its stated quantity rule."]
+  },
+  {
+    id: "scenecraft", name: "Scenecraft", pilotOrder: 7,
+    supplierSteps: [{ id: "bachmann", name: "Bachmann", method: "LIVE_SITE" }],
+    stockLists: [], recommendation: markUnavailableWhenGone, requireExactCode: true,
+    specialHandling: ["Special code families SCE-42-, SCE-44- and SCE-47- need the previously discussed exception handling confirmed before automated decisions."],
+    notes: ["When confirmed out of stock, recommend unavailable/NLA rather than automatically archiving."]
+  },
+  {
+    id: "cavalex-models", name: "Cavalex Models", pilotOrder: 8,
+    supplierSteps: [{ id: "when-its-gone", name: "When it's gone, it's gone", method: "WHEN_ITS_GONE" }],
+    stockLists: [], recommendation: markUnavailableWhenGone, requireExactCode: true,
+    notes: ["No alternative supplier checks. Confirmed unavailable means recommend unavailable/NLA; never auto-archive."]
+  },
+  {
+    id: "revolution-trains", name: "Revolution Trains", pilotOrder: 9,
+    supplierSteps: [{ id: "when-its-gone", name: "When it's gone, it's gone", method: "WHEN_ITS_GONE" }],
+    stockLists: [], recommendation: markUnavailableWhenGone, requireExactCode: true,
+    notes: ["No alternative supplier checks. Confirmed unavailable means recommend unavailable/NLA; never auto-archive."]
+  },
+  {
+    id: "heljan", name: "Heljan", pilotOrder: 10,
+    supplierSteps: [{ id: "when-its-gone", name: "When it's gone, it's gone", method: "WHEN_ITS_GONE" }],
+    stockLists: [], recommendation: markUnavailableWhenGone, requireExactCode: true,
+    notes: ["No alternative supplier checks. Confirmed unavailable means recommend unavailable/NLA; never auto-archive."]
+  }
+];
+
+export function getManufacturerRule(id: string): ManufacturerRule | undefined {
+  return INITIAL_MANUFACTURER_RULES.find(rule => rule.id === id);
+}
+
+export function validateManufacturerRegistry(rules: ManufacturerRule[] = INITIAL_MANUFACTURER_RULES): string[] {
+  const errors: string[] = [];
+  const ids = new Set<string>();
+  const orders = new Set<number>();
+  for (const rule of rules) {
+    if (!rule.id.trim() || ids.has(rule.id)) errors.push(`Duplicate or blank manufacturer id: ${rule.id}`);
+    ids.add(rule.id);
+    if (orders.has(rule.pilotOrder)) errors.push(`Duplicate pilot order: ${rule.pilotOrder}`);
+    orders.add(rule.pilotOrder);
+    if (rule.supplierSteps.length === 0) errors.push(`${rule.name} has no supplier steps.`);
+    if (rule.requireExactCode !== true) errors.push(`${rule.name} must require exact code matching.`);
+    for (const stockList of rule.stockLists) {
+      if (!rule.supplierSteps.some(step => step.id === stockList.id && step.method === "STOCK_LIST")) {
+        errors.push(`${rule.name}: stock list ${stockList.id} has no matching supplier step.`);
+      }
+    }
+    if (rule.supplierSteps.some(step => step.method === "WHEN_ITS_GONE") && rule.supplierSteps.length !== 1) {
+      errors.push(`${rule.name}: When it's gone, it's gone must not have fallback suppliers.`);
+    }
+  }
+  return errors;
+}
