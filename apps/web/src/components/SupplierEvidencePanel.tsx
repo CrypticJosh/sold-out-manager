@@ -4,6 +4,7 @@ import type { ReviewJob } from "@sold-out-manager/shared";
 import { getManufacturerRule } from "../lib/manufacturers";
 import { resolveSupplierSequence } from "../lib/supplierSequence";
 import { deleteSupplierEvidence, listSupplierEvidence, saveSupplierEvidence, type StoredSupplierEvidence } from "../lib/jobStore";
+import { activateSupplierTab, closeSupplierTab, listSupplierTabs, openSupplierTab } from "../lib/connectorClient";
 
 const AVAILABILITY: SupplierAvailability[] = ["AVAILABLE", "UNAVAILABLE", "AVAILABLE_TO_ORDER", "NOT_FOUND", "AMBIGUOUS", "CHECK_FAILED"];
 
@@ -19,6 +20,18 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
   const [productUrl, setProductUrl] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [supplierUrl, setSupplierUrl] = useState("");
+  const [managedTabId, setManagedTabId] = useState<number | null>(null);
+  const [tabBusy, setTabBusy] = useState(false);
+  const [tabMessage, setTabMessage] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    listSupplierTabs().then(response => {
+      if (active && response.ok && response.tabs?.length) setManagedTabId(response.tabs[response.tabs.length - 1].tabId);
+    });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -36,6 +49,35 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
   const productEvidence = useMemo(() => evidence.filter(item => item.result.sku === sku), [evidence, sku]);
   const sequenceDecision = useMemo(() => resolveSupplierSequence(sku, rule?.supplierSteps ?? [], productEvidence.map(item => item.result)), [sku, rule, productEvidence]);
   const selectedSupplier = rule?.supplierSteps.find(step => step.id === supplierId);
+
+  async function handleOpenSupplierTab() {
+    setTabBusy(true); setTabMessage("");
+    const response = await openSupplierTab(supplierUrl);
+    if (response.ok && typeof response.tabId === "number") {
+      setManagedTabId(response.tabId);
+      setTabMessage("Supplier tab opened. Search and verify the exact product code manually.");
+    } else {
+      setTabMessage(response.error || "Could not open supplier tab. Is the extension connected?");
+    }
+    setTabBusy(false);
+  }
+
+  async function handleActivateSupplierTab() {
+    if (managedTabId === null) return;
+    setTabBusy(true); setTabMessage("");
+    const response = await activateSupplierTab(managedTabId);
+    setTabMessage(response.ok ? "Supplier tab brought to the front." : response.error || "Could not activate supplier tab.");
+    setTabBusy(false);
+  }
+
+  async function handleCloseSupplierTab() {
+    if (managedTabId === null) return;
+    setTabBusy(true); setTabMessage("");
+    const response = await closeSupplierTab(managedTabId);
+    if (response.ok) setManagedTabId(null);
+    setTabMessage(response.ok ? "Supplier tab closed." : response.error || "Could not close supplier tab.");
+    setTabBusy(false);
+  }
 
   async function recordEvidence(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -75,6 +117,16 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
   return <section className="supplier-evidence-panel">
     <div className="supplier-evidence-heading"><div><div className="eyebrow">SUPPLIER EVIDENCE</div><h4>Evidence ledger</h4></div><span className="step-label">{evidence.length} RECORDS</span></div>
     <p className="import-hint">Record a result observed during a supplier check. Manual records are clearly labelled and are not represented as automated checks. Evidence is stored locally with this job.</p>
+    <div className="supplier-tab-controls">
+      <div className="eyebrow">BROWSER TAB CONTROL</div>
+      <p className="import-hint">Open a supplier page in your normal browser session. You remain in control of login, search and product-code verification.</p>
+      <div className="supplier-tab-input-row">
+        <label>Supplier product or search URL<input type="url" value={supplierUrl} onChange={event => setSupplierUrl(event.target.value)} placeholder="https://supplier.example/…" /></label>
+        <button className="quiet-button" type="button" disabled={tabBusy || !supplierUrl.trim()} onClick={handleOpenSupplierTab}> {tabBusy ? "Working…" : "Open supplier tab"} </button>
+      </div>
+      {managedTabId !== null && <div className="supplier-tab-actions"><span>Managed supplier tab · #{managedTabId}</span><button className="quiet-button" type="button" disabled={tabBusy} onClick={handleActivateSupplierTab}>Switch to tab</button><button className="quiet-button" type="button" disabled={tabBusy} onClick={handleCloseSupplierTab}>Close tab</button></div>}
+      {tabMessage && <p className="import-hint" role="status">{tabMessage}</p>}
+    </div>
     <form className="evidence-entry-form" onSubmit={recordEvidence}>
       <label>Product SKU<select value={sku} onChange={event => setSku(event.target.value)} required>{products.map((product,index) => <option key={product.rowNumber + ":" + index} value={product.sku}>{product.sku || "(blank SKU)"}</option>)}</select></label>
       <label>Supplier step<select value={supplierId} onChange={event => setSupplierId(event.target.value)} required>{rule.supplierSteps.map(step => <option key={step.id} value={step.id}>{step.name}</option>)}</select></label>

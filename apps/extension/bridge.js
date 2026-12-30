@@ -8,15 +8,19 @@ if (APP_ORIGINS.has(window.location.origin)) {
   window.addEventListener("message", event => {
     if (event.source !== window || event.origin !== window.location.origin) return;
     const message = event.data;
-    if (message?.source !== "SOM_WEB_APP" || message?.type !== "SOM_CONNECTOR_PING" || typeof message.requestId !== "string") return;
+    if (message?.source !== "SOM_WEB_APP" || typeof message.requestId !== "string") return;
+    if (!["SOM_CONNECTOR_PING", "SOM_LIST_SUPPLIER_TABS", "SOM_OPEN_SUPPLIER_TAB", "SOM_ACTIVATE_SUPPLIER_TAB", "SOM_CLOSE_SUPPLIER_TAB"].includes(message.type)) return;
 
-    chrome.runtime.sendMessage({ type: "SOM_CONNECTOR_PING" }, response => {
-      const ok = !chrome.runtime.lastError && response?.ok === true;
+    const { source, requestId, ...command } = message;
+    chrome.runtime.sendMessage(command, response => {
+      const runtimeError = chrome.runtime.lastError?.message;
       window.postMessage({
         source: "SOM_EXTENSION",
         type: "SOM_CONNECTOR_RESPONSE",
-        requestId: message.requestId,
-        ok
+        requestId,
+        ok: !runtimeError && response?.ok === true,
+        data: response ?? null,
+        error: runtimeError ?? response?.error ?? null
       }, window.location.origin);
     });
   });

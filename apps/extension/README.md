@@ -1,12 +1,20 @@
 # Sold Out Manager Connector
 
-Initial Manifest V3 scaffold for Chrome and Opera-compatible Chromium browsers.
+Manifest V3 extension for Chrome and Opera-compatible Chromium browsers.
 
-## Development
+## Install / reload
 
 1. Open the browser's extensions page.
 2. Enable Developer mode.
 3. Choose **Load unpacked** and select this directory.
-4. Keep the web app running at `http://localhost:5173`.
+4. Reload the extension after updating its files.
+5. Open the Sold Out Manager web app.
 
-The first version only provides a restricted connection handshake. Supplier navigation and page extraction will be added after the product-processing flow is in place. The extension does not store supplier credentials.
+## Current capabilities
+
+- Restricted handshake with the Sold Out Manager web app.
+- Open a supplier URL supplied by the operator in a new active browser tab.
+- Activate or close only tabs opened and tracked by this extension during the current browser session.
+- Managed tab IDs are held in `chrome.storage.session` and are cleared when the browser session ends.
+
+Supplier URLs must be complete HTTPS URLs. The extension does not guess supplier URLs, store credentials, scrape pages, or bypass supplier access controls. Supplier searches and availability decisions remain operator-controlled until a supplier-specific adapter has been verified.

@@ -371,3 +371,36 @@ h2 { font-size:18px; }
 .supplier-sequence-status small { color:var(--subtle); font-size:10px; }
 .supplier-sequence-status.sequence-available { border-left-color:var(--good); }
 .supplier-sequence-status.sequence-unavailable,.supplier-sequence-status.sequence-manual_review { border-left-color:#c88762; }
+
+
+.supplier-tab-controls {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+  margin: 18px 0;
+  background: var(--surface-2);
+}
+.supplier-tab-input-row {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+}
+.supplier-tab-input-row label {
+  flex: 1;
+  min-width: 0;
+}
+.supplier-tab-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.supplier-tab-actions span {
+  color: var(--muted);
+  font-size: 0.82rem;
+  margin-right: auto;
+}
+@media (max-width: 640px) {
+  .supplier-tab-input-row { align-items: stretch; flex-direction: column; }
+}
