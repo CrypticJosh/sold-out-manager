@@ -36,6 +36,11 @@ Every extension code change must bump the version before merge. Keep the version
 Supplier URLs must be complete HTTPS URLs. The extension does not guess supplier URLs, store credentials, or bypass supplier access controls. Gaugemaster inspection reads the visible page only when the operator requests it; detected codes and stock wording must be verified manually.
 
 
+## Version 0.6.4
+
+- Gaugemaster result resolution is restricted to visible Magento product cards and recognised product links. Page-wide ancestors can no longer turn navigation links such as Home or Compare Products into false matches.
+- Exact supplier-code token matching remains mandatory; non-product routes are excluded.
+
 ## Version 0.6.3
 
 - Gaugemaster exact-match lookup now retries when the content script has not responded yet, as well as when Magento has not rendered product cards. This covers the race between page loading and `document_idle` content-script injection.
