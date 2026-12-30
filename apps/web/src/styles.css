@@ -363,3 +363,11 @@ h2 { font-size:18px; }
 .evidence-available { background:var(--good-bg); color:var(--good); }
 .evidence-unavailable,.evidence-check_failed { background:rgba(190,85,85,.12); color:#d77c7c; }
 @media(max-width:680px) { .evidence-entry-form { grid-template-columns:1fr; } .evidence-wide,.evidence-form-actions { grid-column:1; } .evidence-form-actions { align-items:flex-start; flex-direction:column; } }
+
+
+.supplier-sequence-status { margin:15px 0; padding:13px 14px; border:1px solid var(--border); border-left:3px solid var(--accent); border-radius:7px; background:var(--surface); display:grid; gap:6px; }
+.supplier-sequence-status strong { font:700 13px "Manrope",sans-serif; }
+.supplier-sequence-status p { margin:0; color:var(--muted); font-size:11px; line-height:1.5; }
+.supplier-sequence-status small { color:var(--subtle); font-size:10px; }
+.supplier-sequence-status.sequence-available { border-left-color:var(--good); }
+.supplier-sequence-status.sequence-unavailable,.supplier-sequence-status.sequence-manual_review { border-left-color:#c88762; }
