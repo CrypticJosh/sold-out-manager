@@ -82,7 +82,15 @@ function resolveExactSearchResult(expectedCode) {
     if (!anchor?.href) return;
     let url;
     try { url = new URL(anchor.href); } catch { return; }
-    if (url.protocol !== "https:" || !allowedHosts.has(url.hostname) || /catalogsearch\/result/i.test(url.pathname)) return;
+    // Ignore Magento navigation, account, comparison and category links. Real
+    // catalogue product detail URLs use a .html suffix or an explicit product
+    // route; accepting arbitrary same-domain links caused header navigation
+    // items to be collected when a broad ancestor contained the searched SKU.
+    const productPath = /\.html$/i.test(url.pathname)
+      || /\/(?:catalog\/product\/view|product)\//i.test(url.pathname);
+    if (url.protocol !== "https:" || !allowedHosts.has(url.hostname)
+      || /catalogsearch\/result/i.test(url.pathname) || !productPath) return;
+    if (anchor.closest("header, nav, footer, [role='navigation']")) return;
     url.hash = "";
     const label = String(anchor.innerText || anchor.getAttribute("title") || contextText || "").replace(/\s+/g, " ").trim().slice(0, 220);
     matches.set(url.href, { url: url.href, label });
