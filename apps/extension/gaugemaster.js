@@ -54,7 +54,7 @@ function inspectProductPage(expectedCode) {
     meta('meta[itemprop="sku"]'), meta('meta[property="product:retailer_item_id"]'), meta('meta[name="sku"]')
   ].filter(value => typeof value === "string" || typeof value === "number").map(String).filter(Boolean);
   const bodyText = (document.body?.innerText ?? "").replace(/\s+/g, " ").trim();
-  const labelled = bodyText.match(/(?:product\s*(?:code|ref(?:erence)?|number)|item\s*code|sku)\s*[:#-]?\s*([A-Z0-9][A-Z0-9._/-]{1,})/i);
+  const labelled = bodyText.match(/(?:part\s*number|product\s*(?:code|ref(?:erence)?|number)|item\s*code|sku)\s*[:#-]?\s*([A-Z0-9][A-Z0-9._/-]{1,})/i);
   if (labelled?.[1]) candidates.push(labelled[1]);
   const codeCandidates = [...new Set(candidates.map(value => value.trim()).filter(Boolean))].slice(0, 12);
   const expected = normaliseCode(expectedCode);
@@ -76,30 +76,42 @@ function inspectProductPage(expectedCode) {
   };
 }
 function resolveExactSearchResult(expectedCode) {
-  const candidates = new Map();
-  for (const anchor of document.querySelectorAll("a[href]")) {
-    const href = anchor.href;
-    if (!href) continue;
-    let parsedHref;
-    try { parsedHref = new URL(href); } catch { continue; }
-    if (parsedHref.protocol !== "https:" || !["www.gaugemastertrade.com", "gaugemastertrade.com"].includes(parsedHref.hostname)) continue;
-    if (/catalogsearch\/result/i.test(new URL(href).pathname)) continue;
-    const card = anchor.closest('[class*="product"],[class*="item"],li,article') ?? anchor;
-    const searchable = [
-      anchor.innerText, anchor.getAttribute("title"), anchor.getAttribute("aria-label"),
-      card.innerText, card.getAttribute("data-product-sku"), card.getAttribute("data-sku")
-    ].join(" ");
-    if (!exactCodeInText(searchable, expectedCode)) continue;
-    const url = new URL(href);
+  const matches = new Map();
+  const allowedHosts = new Set(["www.gaugemastertrade.com", "gaugemastertrade.com"]);
+  const addLink = (anchor, contextText) => {
+    if (!anchor?.href) return;
+    let url;
+    try { url = new URL(anchor.href); } catch { return; }
+    if (url.protocol !== "https:" || !allowedHosts.has(url.hostname) || /catalogsearch\\/result/i.test(url.pathname)) return;
     url.hash = "";
-    candidates.set(url.href, { url: url.href, label: (anchor.innerText || card.innerText || "").replace(/\s+/g, " ").trim().slice(0, 220) });
+    const label = String(anchor.innerText || anchor.getAttribute("title") || contextText || "").replace(/\\s+/g, " ").trim().slice(0, 220);
+    matches.set(url.href, { url: url.href, label });
+  };
+  // Magento commonly renders image and title links as siblings. Search a
+  // bounded ancestor chain for the exact code, then collect links in that card.
+  for (const anchor of document.querySelectorAll("a[href]")) {
+    if (anchor.getClientRects().length === 0) continue;
+    const directText = [anchor.innerText, anchor.getAttribute("title"), anchor.getAttribute("aria-label"), anchor.getAttribute("data-product-sku")].join(" ");
+    if (exactCodeInText(directText, expectedCode)) {
+      addLink(anchor, directText);
+      continue;
+    }
+    let ancestor = anchor.parentElement;
+    for (let depth = 0; ancestor && depth < 6; depth += 1, ancestor = ancestor.parentElement) {
+      const contextText = [ancestor.innerText, ancestor.getAttribute("data-product-sku"), ancestor.getAttribute("data-sku")].join(" ");
+      if (!exactCodeInText(contextText, expectedCode)) continue;
+      for (const link of ancestor.querySelectorAll("a[href]")) {
+        if (link.getClientRects().length) addLink(link, contextText);
+      }
+      break;
+    }
   }
-  const matches = [...candidates.values()];
+  const found = [...matches.values()];
   return {
     expectedCode: String(expectedCode ?? ""),
-    status: matches.length === 1 ? "EXACT_MATCH" : matches.length === 0 ? "NO_EXACT_MATCH" : "AMBIGUOUS_MATCH",
-    matches: matches.slice(0, 8),
-    note: "Only visible result links containing the exact supplier code or a documented Kato spare-code equivalent are considered. No fuzzy or title-only match is followed."
+    status: found.length === 1 ? "EXACT_MATCH" : found.length === 0 ? "NO_EXACT_MATCH" : "AMBIGUOUS_MATCH",
+    matches: found.slice(0, 8),
+    note: "Visible Magento product cards are checked across image/title sibling links. Only exact supplier-code tokens or documented Kato spare-code equivalents are followed; title-only or fuzzy matching is not used."
   };
 }
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
