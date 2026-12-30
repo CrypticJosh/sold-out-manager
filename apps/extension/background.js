@@ -45,10 +45,34 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message?.type === "SOM_CONNECTOR_PING") {
-    sendResponse({ ok: true, connector: "sold-out-manager", version: "0.4.0" });
+    sendResponse({ ok: true, connector: "sold-out-manager", version: "0.5.0" });
     return false;
   }
 
+
+  if (message?.type === "SOM_SEARCH_GAUGEMASTER_SKU") {
+    const sku = typeof message.sku === "string" ? message.sku.trim() : "";
+    if (!sku || sku.length > 100 || !/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(sku)) {
+      sendResponse({ ok: false, error: "Enter a valid product SKU using letters, numbers, dots, underscores, slashes or hyphens." });
+      return false;
+    }
+    const url = new URL("https://www.gaugemastertrade.com/catalogsearch/result/");
+    url.searchParams.set("q", sku);
+    chrome.tabs.create({ url: url.href, active: true }, async tab => {
+      if (chrome.runtime.lastError || !Number.isInteger(tab?.id)) {
+        sendResponse({ ok: false, error: chrome.runtime.lastError?.message ?? "Could not open Gaugemaster search." });
+        return;
+      }
+      try {
+        const ids = await getManagedTabs();
+        await setManagedTabs([...ids, tab.id]);
+        sendResponse({ ok: true, tabId: tab.id, url: url.href });
+      } catch {
+        sendResponse({ ok: false, error: "Search opened, but its tab could not be tracked. Close it manually when finished." });
+      }
+    });
+    return true;
+  }
 
   if (message?.type === "SOM_INSPECT_GAUGEMASTER_TAB") {
     (async () => {

@@ -439,3 +439,12 @@ h2 { font-size:18px; }
 
 .evidence-code-confirmation { grid-column:1 / -1; display:flex; align-items:flex-start; gap:9px; color:var(--muted); font-size:12px; line-height:1.45; }
 .evidence-code-confirmation input { width:16px; height:16px; flex:0 0 auto; margin:1px 0 0; accent-color:var(--accent); }
+
+/* Gaugemaster SKU search action */
+.supplier-search-row { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:13px 14px; margin:12px 0 16px; border:1px solid var(--border); border-radius:8px; background:var(--surface); }
+.supplier-search-row>div { min-width:0; }
+.supplier-search-row strong { display:block; font-size:13px; }
+.supplier-search-row .import-hint { margin:4px 0 0; font-size:11px; }
+.supplier-search-row .primary-button { opacity:1; cursor:pointer; white-space:nowrap; min-height:40px; }
+.supplier-search-row .primary-button:disabled { opacity:.45; cursor:not-allowed; }
+@media (max-width:700px) { .supplier-search-row { align-items:stretch; flex-direction:column; } .supplier-search-row .primary-button { width:100%; justify-content:center; } }

@@ -14,6 +14,7 @@ Manifest V3 extension for Chrome and Opera-compatible Chromium browsers.
 
 - Restricted handshake with the Sold Out Manager web app.
 - Open a supplier URL supplied by the operator in a new active browser tab.
+- Search Gaugemaster Trade for the currently selected Shopify SKU using its Magento-style catalogue search route; the result tab is tracked and remains under operator control.
 - Activate or close only tabs opened and tracked by this extension during the current browser session.
 - Managed tab IDs are held in `chrome.storage.session` and are cleared when the browser session ends.
 - Operator-triggered, read-only inspection of a managed Gaugemaster Trade page for structured product details, possible product codes and visible stock wording. This is diagnostic assistance only; it does not decide availability or submit evidence.

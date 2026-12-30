@@ -4,7 +4,7 @@ import type { ReviewJob } from "@sold-out-manager/shared";
 import { getManufacturerRule } from "../lib/manufacturers";
 import { resolveSupplierSequence } from "../lib/supplierSequence";
 import { deleteSupplierEvidence, listSupplierEvidence, saveSupplierEvidence, type StoredSupplierEvidence } from "../lib/jobStore";
-import { activateSupplierTab, closeSupplierTab, inspectGaugemasterTab, listSupplierTabs, openSupplierTab } from "../lib/connectorClient";
+import { activateSupplierTab, closeSupplierTab, inspectGaugemasterTab, listSupplierTabs, openSupplierTab, searchGaugemasterBySku } from "../lib/connectorClient";
 
 const AVAILABILITY: SupplierAvailability[] = ["AVAILABLE", "UNAVAILABLE", "AVAILABLE_TO_ORDER", "NOT_FOUND", "AMBIGUOUS", "CHECK_FAILED"];
 
@@ -72,6 +72,17 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
     setTabBusy(false);
   }
 
+  async function handleSearchGaugemaster() {
+    if (!sku.trim()) return;
+    setTabBusy(true); setTabMessage(""); setPageInspection(undefined);
+    const response = await searchGaugemasterBySku(sku);
+    if (response.ok && typeof response.tabId === "number") {
+      setManagedTabId(response.tabId);
+      setTabMessage(`Gaugemaster search opened for SKU ${sku}. Check the result and open the exact matching product.`);
+    } else setTabMessage(response.error || "Could not start Gaugemaster search.");
+    setTabBusy(false);
+  }
+
   async function handleInspectGaugemaster() {
     setTabBusy(true); setTabMessage(""); setPageInspection(undefined);
     const response = await inspectGaugemasterTab(managedTabId ?? undefined);
@@ -131,6 +142,10 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
     <p className="import-hint">Record a result observed during a supplier check. Manual records are clearly labelled and are not represented as automated checks. Evidence is stored locally with this job.</p>
     <div className="supplier-tab-controls">
       <div className="eyebrow">BROWSER TAB CONTROL</div>
+      <div className="supplier-search-row">
+        <div><strong>Search Gaugemaster Trade</strong><p className="import-hint">Search the selected Shopify SKU in Gaugemaster using your normal logged-in browser session.</p></div>
+        <button className="primary-button" type="button" disabled={tabBusy || !sku.trim() || supplierId !== "gaugemaster"} onClick={handleSearchGaugemaster}>{tabBusy ? "Opening…" : `Search Gaugemaster for ${sku || "SKU"}`}</button>
+      </div>
       <p className="import-hint">Open a supplier page in your normal browser session. You remain in control of login, search and product-code verification.</p>
       <div className="supplier-tab-input-row">
         <label className="supplier-url-field">
