@@ -40,6 +40,8 @@ export interface ManufacturerRule {
   recommendation: RecommendationPolicy;
   quantityRule?: SupplierQuantityRule;
   requireExactCode: boolean;
+  /** Brand prefix normalisation applied before any supplier-specific prefix. */
+  skuPrefix?: { prefix: string; mode: "REMOVE" | "COLLAPSE_DUPLICATE" };
   /** Supplier-specific prefix used only to derive the code shown on that supplier site. */
   supplierCodePrefixes?: Record<string, string>;
   specialHandling?: string[];
@@ -72,7 +74,19 @@ export const INITIAL_MANUFACTURER_RULES: ManufacturerRule[] = [
     ],
     stockLists: [{ id: "dapol-stock-list", label: "Dapol stock list", format: "CSV", required: false, validationNote: "Use the latest available Dapol list; #D means discontinued." }],
     recommendation: archiveWhenUnavailable, requireExactCode: true,
-    notes: ["Dapol stock list is normally updated monthly or every couple of months."]
+    skuPrefix: { prefix: "LHT-", mode: "COLLAPSE_DUPLICATE" },
+    notes: ["Dapol stock list is normally updated monthly or every couple of months.", "Collapse a duplicated LHT- prefix to one; retain the single prefix in the supplier-facing code."]
+  },
+  {
+    id: "dapol", name: "Dapol", pilotOrder: 11,
+    supplierSteps: [
+      { id: "gaugemaster", name: "Gaugemaster", method: "LIVE_SITE" },
+      { id: "dapol-stock-list", name: "Dapol stock list", method: "STOCK_LIST", note: "Use the latest available list; #D indicates discontinued." }
+    ],
+    stockLists: [{ id: "dapol-stock-list", label: "Dapol stock list", format: "CSV", required: false, validationNote: "Use the latest available Dapol list; #D means discontinued." }],
+    recommendation: archiveWhenUnavailable, requireExactCode: true,
+    skuPrefix: { prefix: "DAP-", mode: "REMOVE" },
+    notes: ["Check Gaugemaster, then the latest Dapol stock list. A #D code indicates discontinued.", "The DAP- internal Shopify prefix is removed from the supplier-facing product code."]
   },
   {
     id: "oxford-diecast", name: "Oxford Diecast", pilotOrder: 3,
@@ -98,6 +112,7 @@ export const INITIAL_MANUFACTURER_RULES: ManufacturerRule[] = [
     id: "rapido-trains-uk", name: "Rapido Trains UK", pilotOrder: 5,
     supplierSteps: [{ id: "rapido-order-portal", name: "Rapido Order Portal", method: "LIVE_SITE", note: "Availability is read from the order portal, not its search bar." }],
     stockLists: [], recommendation: archiveWhenUnavailable, requireExactCode: true,
+    skuPrefix: { prefix: "RAP-", mode: "REMOVE" },
     quantityRule: { kind: "UNAVAILABLE_AT_OR_BELOW", supplierId: "rapido-order-portal", threshold: 5 },
     specialHandling: ["Rapido portal quantity of 5 or fewer is treated as unavailable."],
     notes: ["Use Ctrl+F in the order portal to locate the exact code."]
@@ -125,7 +140,8 @@ export const INITIAL_MANUFACTURER_RULES: ManufacturerRule[] = [
     id: "cavalex-models", name: "Cavalex Models", pilotOrder: 8,
     supplierSteps: [{ id: "when-its-gone", name: "When it's gone, it's gone", method: "WHEN_ITS_GONE" }],
     stockLists: [], recommendation: markUnavailableWhenGone, requireExactCode: true,
-    notes: ["No alternative supplier checks. Confirmed unavailable means recommend unavailable/NLA; never auto-archive."]
+    skuPrefix: { prefix: "ACC-", mode: "REMOVE" },
+    notes: ["No alternative supplier checks. Confirmed unavailable means recommend unavailable/NLA; never auto-archive.", "Remove the first ACC- from duplicated ACC-ACC product SKUs, leaving the ACC product-code prefix."]
   },
   {
     id: "revolution-trains", name: "Revolution Trains", pilotOrder: 9,
@@ -170,7 +186,20 @@ export function validateManufacturerRegistry(rules: ManufacturerRule[] = INITIAL
 
 /** Return the supplier-facing code without changing the canonical Shopify SKU. */
 export function getSupplierProductCode(sku: string, rule: ManufacturerRule | undefined, supplierId: string): string {
-  const code = sku.trim();
-  const prefix = rule?.supplierCodePrefixes?.[supplierId];
-  return prefix && code.toUpperCase().startsWith(prefix.toUpperCase()) ? code.slice(prefix.length) : code;
+  let code = sku.trim();
+  const brandPrefix = rule?.skuPrefix;
+  if (brandPrefix && code.toUpperCase().startsWith(brandPrefix.prefix.toUpperCase())) {
+    if (brandPrefix.mode === "REMOVE") {
+      code = code.slice(brandPrefix.prefix.length);
+    } else {
+      const remainder = code.slice(brandPrefix.prefix.length);
+      if (remainder.toUpperCase().startsWith(brandPrefix.prefix.toUpperCase())) {
+        code = remainder;
+      }
+    }
+  }
+  const supplierPrefix = rule?.supplierCodePrefixes?.[supplierId];
+  return supplierPrefix && code.toUpperCase().startsWith(supplierPrefix.toUpperCase())
+    ? code.slice(supplierPrefix.length)
+    : code;
 }
