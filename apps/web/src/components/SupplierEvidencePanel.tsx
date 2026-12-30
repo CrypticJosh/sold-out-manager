@@ -5,6 +5,7 @@ import { getManufacturerRule, getSupplierProductCode, isSupplierProductCodeMatch
 import { resolveSupplierSequence } from "../lib/supplierSequence";
 import { deleteSupplierEvidence, listSupplierEvidence, saveSupplierEvidence, type StoredSupplierEvidence } from "../lib/jobStore";
 import { activateSupplierTab, closeSupplierTab, inspectGaugemasterTab, listSupplierTabs, runGaugemasterLookup, searchGaugemasterBySku } from "../lib/connectorClient";
+import { KatoBulkChecker } from "./KatoBulkChecker";
 
 const AVAILABILITY: SupplierAvailability[] = ["AVAILABLE", "UNAVAILABLE", "AVAILABLE_TO_ORDER", "NOT_FOUND", "AMBIGUOUS", "CHECK_FAILED"];
 
@@ -149,6 +150,7 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
   return <section className="supplier-evidence-panel">
     <div className="supplier-evidence-heading"><div><div className="eyebrow">SUPPLIER EVIDENCE</div><h4>Evidence ledger</h4></div><span className="step-label">{evidence.length} RECORDS</span></div>
     <p className="import-hint">Record a result observed during a supplier check. Manual records are clearly labelled and are not represented as automated checks. Evidence is stored locally with this job.</p>
+    <KatoBulkChecker job={job} onEvidenceSaved={items => setEvidence([...items].sort((a,b) => b.recordedAt.localeCompare(a.recordedAt)))}/>
     <div className="supplier-tab-controls">
       <div className="eyebrow">BROWSER TAB CONTROL</div>
       <div className="supplier-search-row">
@@ -186,7 +188,7 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
     <div className="evidence-ledger-list">
       <div className="evidence-ledger-subheading"><strong>Records for {sku}</strong><span>{productEvidence.length} found</span></div>
       {productEvidence.length ? productEvidence.map(item => <article className="evidence-ledger-row" key={item.id}>
-        <div className="evidence-ledger-main"><strong>{item.result.supplierName}</strong><span className={"evidence-status evidence-" + item.result.availability.toLowerCase()}>{item.result.availability.replaceAll("_"," ")}</span><small>{item.result.rawAvailability} · Code: {item.result.matchedCode || "Not confirmed"}</small><small>{new Date(item.recordedAt).toLocaleString()} · Manual record</small>
+        <div className="evidence-ledger-main"><strong>{item.result.supplierName}</strong><span className={"evidence-status evidence-" + item.result.availability.toLowerCase()}>{item.result.availability.replaceAll("_"," ")}</span><small>{item.result.rawAvailability} · Code: {item.result.matchedCode || "Not confirmed"}</small><small>{new Date(item.recordedAt).toLocaleString()} · {item.recordedBy === "BROWSER_EXTENSION" ? "Browser extension" : "Manual record"}</small>
           {item.result.productUrl && <a href={item.result.productUrl} target="_blank" rel="noreferrer">Open supplier product</a>}
         </div>
         <button className="job-delete-button" type="button" onClick={() => removeEvidence(item)} aria-label="Delete evidence record" title="Delete evidence"><span aria-hidden="true">×</span></button>
