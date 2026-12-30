@@ -4,10 +4,9 @@ import type { ReviewJob } from "@sold-out-manager/shared";
 import { getManufacturerRule, getSupplierProductCode } from "../lib/manufacturers";
 import { parseCsv } from "../lib/productImport";
 import { readXls } from "xls-reader";
-import { deleteJobFile, listJobFiles, saveJobFile, type StoredJobFile } from "../lib/jobStore";
+import { deleteJobFile, listJobFiles, saveJobFile, saveSupplierEvidence, type StoredJobFile } from "../lib/jobStore";
 import { matchProductRowsToStockList, type StockListMatch } from "../lib/stockListMatch";
 import { createStockListEvidence } from "../lib/stockListEvidence";
-import { saveSupplierEvidence } from "../lib/jobStore";
 
 type SheetPreview = { sheetName: string; headers: string[]; sample: string[][]; rows: number };
 
