@@ -11,6 +11,7 @@ import type { ReviewJob } from "@sold-out-manager/shared";
 import { pingBrowserConnector } from "./lib/connectorClient";
 import { StockListUploads } from "./components/StockListUploads";
 import { SupplierEvidencePanel } from "./components/SupplierEvidencePanel";
+import { ManufacturerRunOverview } from "./components/ManufacturerRunOverview";
 
 type Theme = "dark" | "light";
 type Filter = "ALL" | ImportDisposition;
@@ -244,6 +245,7 @@ function App() {
             <article className="stat-card"><div className="stat-heading">Excluded from checking</div><div className="stat-value">{(result.counts.CONTINUE_SELLING + result.counts.BARGAIN + result.counts.PRE_OWNED + result.counts.STOCKED).toLocaleString()}</div><div className="stat-foot">Continue, bargain, pre-owned or warehouse stocked</div></article>
             <article className="stat-card"><div className="stat-heading">Manual review</div><div className="stat-value">{result.counts.MANUAL_REVIEW.toLocaleString()}</div><div className="stat-foot">Unclear or conflicting product data</div></article>
           </section>
+          <ManufacturerRunOverview result={result} />
           <section className="panel job-setup-panel" id="workflow">
             <div className="panel-title-row"><div><div className="eyebrow">MILESTONE 3 · JOB SETUP</div><h2>Create a manufacturer review job</h2></div><span className="step-label">DRAFT</span></div>
             <p className="panel-copy">Choose one pilot manufacturer and explicitly map it to the Vendor value in this export. Only eligible rows for that exact Vendor value are added to the draft. Supplier checking does not start yet.</p>

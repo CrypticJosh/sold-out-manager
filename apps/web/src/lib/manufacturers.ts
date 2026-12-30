@@ -98,9 +98,9 @@ export const INITIAL_MANUFACTURER_RULES: ManufacturerRule[] = ([
       { id: "john-ayrey", name: "John Ayrey", method: "LIVE_SITE" },
       { id: "cleveland-diecast", name: "Cleveland Diecast", method: "LIVE_SITE" }
     ],
-    stockLists: [{ id: "oxford-diecast-list", label: "Oxford Diecast stock list", format: "XLS", required: true, validationNote: "Column mappings must be validated against an actual uploaded workbook before processing." }],
+    stockLists: [{ id: "oxford-diecast-list", label: "Oxford Diecast stock list", format: "XLS", required: true, validationNote: "The supplied 21 Dec 2026 workbook has a Product code column and a Quantity column, but Quantity is blank throughout. Product-code presence alone is not an availability result; compare exact codes, then continue to the configured live suppliers unless a separate stock signal is supplied." }],
     recommendation: archiveWhenUnavailable, requireExactCode: true,
-    notes: ["The stock list is manually downloaded from Dropbox for each job."]
+    notes: ["The stock list is manually downloaded from Dropbox for each job.", "The inspected 21 Dec 2026 workbook contains 2,087 product rows; its Quantity column is blank. Exact code presence is recorded as PRESENT only and must not be converted into AVAILABLE or UNAVAILABLE."]
   },
   {
     id: "oxford-rail", name: "Oxford Rail", pilotOrder: 4,

@@ -10,12 +10,21 @@ import { createStockListEvidence } from "../lib/stockListEvidence";
 
 type SheetPreview = { sheetName: string; headers: string[]; sample: string[][]; rows: number };
 
-async function readStockListRows(blob: Blob, format: "CSV" | "XLS"): Promise<{ sheetName: string; rows: string[][] }> {
+async function readStockListRows(blob: Blob, format: "CSV" | "XLS", requirementId?: string): Promise<{ sheetName: string; rows: string[][] }> {
   if (format === "CSV") return { sheetName: "CSV", rows: parseCsv(await blob.text()) };
   const workbook = readXls(new Uint8Array(await blob.arrayBuffer()));
   const sheet = workbook.sheets[0];
   if (!sheet) throw new Error("The XLS workbook does not contain a readable worksheet.");
-  return { sheetName: sheet.name, rows: sheet.rows.map(row => Array.from(row, value => value == null ? "" : String(value))) };
+  let rows = sheet.rows.map(row => Array.from(row, value => value == null ? "" : String(value)));
+  if (requirementId === "oxford-diecast-list") {
+    const headerIndex = rows.findIndex(row => {
+      const headers = row.map(value => value.trim().toLowerCase());
+      return headers.includes("product") && headers.includes("description") && headers.includes("quantity");
+    });
+    if (headerIndex < 0) throw new Error("Oxford Diecast workbook header not found. Expected a table header containing Product, Description and Quantity.");
+    rows = rows.slice(headerIndex);
+  }
+  return { sheetName: sheet.name, rows };
 }
 
 function createPreview(sheetName: string, rows: string[][]): SheetPreview {
@@ -74,7 +83,7 @@ export function StockListUploads({ jobs }: { jobs: ReviewJob[] }) {
       setJobFileSummaries(current => ({ ...current, [job.id]: loaded }));
       const entries = await Promise.all(loaded.map(async file => {
         try {
-          const parsed = await readStockListRows(file.blob, file.format);
+          const parsed = await readStockListRows(file.blob, file.format, file.requirementId);
           return [file.id, createPreview(parsed.sheetName, parsed.rows)] as const;
         } catch { return [file.id, { sheetName: file.format, headers: [], sample: [], rows: 0 }] as const; }
       }));
@@ -90,7 +99,7 @@ export function StockListUploads({ jobs }: { jobs: ReviewJob[] }) {
       const mapped = currentFiles.filter(file => file.validationStatus === "MAPPED" && !!file.codeColumn);
       const results = await Promise.all(mapped.map(async file => {
         try {
-          const parsed = await readStockListRows(file.blob, file.format);
+          const parsed = await readStockListRows(file.blob, file.format, file.requirementId);
           const matches = matchProductRowsToStockList(parsed.rows, job.productRows ?? [], {
             codeColumn: file.codeColumn!,
             quantityColumn: file.quantityColumn,
@@ -116,7 +125,7 @@ export function StockListUploads({ jobs }: { jobs: ReviewJob[] }) {
     if (file.size > 25 * 1024 * 1024) { setError("Stock-list files must be 25 MB or smaller."); return; }
     let preview: SheetPreview;
     try {
-      const parsed = await readStockListRows(file, format);
+      const parsed = await readStockListRows(file, format, requirementId);
       preview = createPreview(parsed.sheetName, parsed.rows);
     } catch (reason) { setError(reason instanceof Error ? reason.message : `Could not read this ${format} workbook.`); return; }
     setBusy(true);
@@ -124,7 +133,9 @@ export function StockListUploads({ jobs }: { jobs: ReviewJob[] }) {
       const stored: StoredJobFile = {
         id: `${job.id}:${requirementId}`, jobId: job.id, requirementId, fileName: file.name,
         format, size: file.size, uploadedAt: new Date().toISOString(), blob: file,
-        validationStatus: "AWAITING_VALIDATION", headers: preview.headers
+        validationStatus: requirementId === "oxford-diecast-list" && preview.headers.includes("Product") ? "MAPPED" : "AWAITING_VALIDATION",
+        headers: preview.headers,
+        codeColumn: requirementId === "oxford-diecast-list" && preview.headers.includes("Product") ? "Product" : undefined
       };
       await saveJobFile(stored);
       setFiles(current => [...current.filter(item => item.id !== stored.id), stored]);
@@ -204,6 +215,7 @@ export function StockListUploads({ jobs }: { jobs: ReviewJob[] }) {
               {requirement.requiresQuantityColumn && <label>Quantity column<select value={uploaded.quantityColumn ?? ""} onChange={event => void updateMapping(uploaded, "quantityColumn", event.target.value)}><option value="">Select column…</option>{preview.headers.map(header => <option key={header} value={header}>{header}</option>)}</select></label>}
               {preview.sample.length > 0 && <div className="stock-sample"><strong>Sample rows</strong>{preview.sample.map((row, index) => <div key={index}>{row.map((value, i) => <span key={i}><b>{preview.headers[i] || `Column ${i+1}`}:</b> {value || "—"}</span>)}</div>)}</div>}
               {uploaded.validationStatus === "MAPPED" && <div className="stock-mapped"><CheckCircle2 size={14}/> Required columns mapped. Exact matching runs against this job's saved product snapshot.</div>}
+              {job.manufacturerId === "oxford-diecast" && uploaded.requirementId === "oxford-diecast-list" && <div className="status-note">Oxford workbook check: the supplied 21 Dec 2026 file has a blank Quantity column. A matching Product code is only PRESENT, not proof of stock. No availability evidence will be saved from presence alone.</div>}
               {matchResults[uploaded.id] && <div className="stock-match-results">
                 <div className="stock-match-summary">{(["AVAILABLE", "PRESENT", "CHECK_FALLBACK", "NOT_FOUND", "MANUAL_REVIEW"] as const).map(status => {
                   const count = matchResults[uploaded.id].filter(item => item.status === status).length;
