@@ -9,8 +9,9 @@ export type SupplierSequenceDecision =
 
 /**
  * Resolves the next action in a manufacturer's ordered supplier chain.
- * Only an exact-code, confirmed AVAILABLE or UNAVAILABLE result can advance
- * the sequence. Technical failures and inconclusive outcomes always stop it.
+ * Exact-code results can advance the sequence. Explicit no-match fallbacks
+ * are accepted only where the manufacturer step configures that behaviour.
+ * Technical failures and inconclusive outcomes always stop it.
  * This function plans the next action; it does not browse or contact suppliers.
  */
 export function resolveSupplierSequence(
