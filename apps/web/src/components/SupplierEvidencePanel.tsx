@@ -42,7 +42,14 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
     return () => { active = false; };
   }, [job.id]);
 
-  useEffect(() => { setMatchedCode(sku); setCodeVerified(false); }, [sku]);
+  useEffect(() => {
+    setMatchedCode(sku);
+    setCodeVerified(false);
+    setAvailability("AMBIGUOUS");
+    setRawAvailability("");
+    setProductUrl("");
+    setPageInspection(undefined);
+  }, [sku]);
   useEffect(() => {
     setSku(products[0]?.sku ?? "");
     setSupplierId(rule?.supplierSteps[0]?.id ?? "");
