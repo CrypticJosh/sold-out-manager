@@ -33,6 +33,9 @@ describe("initial manufacturer rule registry", () => {
   it("keeps the Oxford Diecast workbook requirement explicit", () => {
     const rule = getManufacturerRule("oxford-diecast");
     expect(rule?.stockLists[0]).toMatchObject({ format: "XLS", required: true });
+    expect(rule?.supplierSteps[0]).toMatchObject({
+      id: "oxford-diecast-list", presenceMeansAvailable: true, missingCodeMeansFallback: true
+    });
   });
 
   it("flags unsafe fallback configuration", () => {
