@@ -62,7 +62,7 @@ export function GaugemasterBulkChecker({ job, onEvidenceSaved }: { job: ReviewJo
       const existing = await listSupplierEvidence(job.id);
       const currentQueue = buildSupplierRunPlan(products, rule, existing.map(item => item.result)).items.filter(item => item.action === "LIVE_SITE" && item.step?.id === "gaugemaster");
       const currentQueueSkus = currentQueue.map(item => item.sku);
-      if (current.queueSkus?.join("\\n") !== currentQueueSkus.join("\\n")) current = { ...current, nextIndex: 0, total: currentQueue.length, queueSkus: currentQueueSkus };
+      if (current.queueSkus?.join("\n") !== currentQueueSkus.join("\n")) current = { ...current, nextIndex: 0, total: currentQueue.length, queueSkus: currentQueueSkus };
       let tabId = current.tabId ?? undefined;\n      if (tabId === undefined) {\n        const managed = await listSupplierTabs();\n        tabId = managed.tabs?.find(tab => /^(www\\.)?gaugemastertrade\\.com$/i.test(new URL(tab.url).hostname))?.tabId;\n      }
       for (let index = current.nextIndex; index < currentQueue.length; index += 1) {
         if (pauseRequested.current) break;
@@ -152,7 +152,7 @@ export function GaugemasterBulkChecker({ job, onEvidenceSaved }: { job: ReviewJo
       jobId: job.id, status: "PAUSED" as const, nextIndex: 0, total: queue.length,
       tabId: null, lastSku: null, queueSkus, updatedAt: new Date().toISOString()
     };
-    const sameQueue = next.queueSkus?.join("\\n") === queueSkus.join("\\n");
+    const sameQueue = next.queueSkus?.join("\n") === queueSkus.join("\n");
     const prepared = sameQueue && next.status !== "COMPLETED"
       ? { ...next, total: queue.length }
       : { ...next, status: "PAUSED" as const, nextIndex: 0, total: queue.length, queueSkus, tabId: null };
@@ -166,7 +166,7 @@ export function GaugemasterBulkChecker({ job, onEvidenceSaved }: { job: ReviewJo
     setMessage("Pausing after the current product finishes…");
   }
 
-  const sameQueue = checkpoint?.queueSkus?.join("\\n") === queueSkus.join("\\n");
+  const sameQueue = checkpoint?.queueSkus?.join("\n") === queueSkus.join("\n");
   const done = sameQueue ? checkpoint?.nextIndex ?? 0 : 0;
   const percent = queue.length ? Math.round((done / queue.length) * 100) : 0;
   if (!rule || !rule.supplierSteps.some(step => step.id === "gaugemaster") || !products.length) return null;
