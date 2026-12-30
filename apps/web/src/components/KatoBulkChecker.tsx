@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ReviewJob, SupplierAvailability } from "@sold-out-manager/shared";
 import { getManufacturerRule, getSupplierProductCode, isSupplierProductCodeMatch } from "../lib/manufacturers";
 import { listSupplierEvidence, saveSupplierEvidence, loadBatchCheckpoint, saveBatchCheckpoint, type BatchCheckpoint, type StoredSupplierEvidence } from "../lib/jobStore";
-import { searchGaugemasterBySku } from "../lib/connectorClient";
+import { closeSupplierTab, searchGaugemasterBySku } from "../lib/connectorClient";
 
 function classifyWording(value: string): SupplierAvailability {
   const text = value.toLowerCase();
@@ -101,9 +101,17 @@ export function KatoBulkChecker({ job, onEvidenceSaved }: { job: ReviewJob; onEv
         if (nextIndex < products.length && !pauseRequested.current) await pause(1800);
       }
       const status = current.nextIndex >= products.length ? "COMPLETED" : "PAUSED";
+      let closeWarning = "";
+      if (status === "COMPLETED" && tabId !== undefined && Number.isInteger(tabId)) {
+        const closed = await closeSupplierTab(tabId);
+        if (closed.ok) tabId = undefined;
+        else closeWarning = " The Gaugemaster tab could not be closed automatically; please close it manually.";
+      }
       current = { ...current, status, total: products.length, tabId: tabId ?? null, updatedAt: new Date().toISOString() };
       await saveBatchCheckpoint(current); setCheckpoint(current);
-      setMessage(status === "COMPLETED" ? "Kato batch check completed. Review ambiguous and failed records before making product decisions." : "Batch paused. Resume will continue from the next unchecked product.");
+      setMessage(status === "COMPLETED"
+        ? `Kato batch check completed. The Gaugemaster tab has ${tabId === undefined ? "been closed" : "not been closed"}.${closeWarning} Review ambiguous and failed records before making product decisions.`
+        : "Batch paused. Resume will continue from the next unchecked product.");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "The batch stopped unexpectedly. Saved progress is available to resume.");
       current = { ...current, status: "PAUSED", updatedAt: new Date().toISOString() };
