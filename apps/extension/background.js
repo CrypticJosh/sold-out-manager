@@ -118,22 +118,27 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         sendResponse({ ok: false, error: "The exact-match result did not resolve to an approved Gaugemaster URL." });
         return;
       }
-      await chrome.tabs.update(tabId, { url: target.href, active: true });
       const loaded = await new Promise(resolve => {
         let finished = false;
-        const complete = async (_id, changeInfo) => {
-          if (_id !== tabId || changeInfo.status !== "complete" || finished) return;
-          finished = true;
-          chrome.tabs.onUpdated.removeListener(complete);
-          resolve(true);
-        };
-        chrome.tabs.onUpdated.addListener(complete);
-        setTimeout(() => {
+        const finish = value => {
           if (finished) return;
           finished = true;
           chrome.tabs.onUpdated.removeListener(complete);
-          resolve(false);
-        }, 25000);
+          clearTimeout(timeout);
+          resolve(value);
+        };
+        const complete = (_id, changeInfo) => {
+          if (_id === tabId && changeInfo.status === "complete") finish(true);
+        };
+        chrome.tabs.onUpdated.addListener(complete);
+        const timeout = setTimeout(() => finish(false), 25000);
+        chrome.tabs.update(tabId, { url: target.href, active: true }, async () => {
+          if (chrome.runtime.lastError) { finish(false); return; }
+          try {
+            const updated = await chrome.tabs.get(tabId);
+            if (updated.status === "complete") finish(true);
+          } catch { finish(false); }
+        });
       });
       if (!loaded) {
         sendResponse({ ok: true, lookup: { status: "PAGE_LOAD_FAILED", expectedCode, productUrl: target.href, note: "The product page did not finish loading. This is a technical failure, not an out-of-stock result." }});
