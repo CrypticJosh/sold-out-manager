@@ -14,7 +14,7 @@ function classifyWording(value: string): SupplierAvailability {
 
 const pause = (ms: number) => new Promise(resolve => window.setTimeout(resolve, ms));
 
-export function KatoBulkChecker({ job, onEvidenceSaved }: { job: ReviewJob; onEvidenceSaved: (items: StoredSupplierEvidence[]) => void }) {
+export function GaugemasterBulkChecker({ job, onEvidenceSaved }: { job: ReviewJob; onEvidenceSaved: (items: StoredSupplierEvidence[]) => void }) {
   const products = job.productRows ?? [];
   const rule = getManufacturerRule(job.manufacturerId ?? "");
   const [checkpoint, setCheckpoint] = useState<BatchCheckpoint | null>(null);
@@ -137,7 +137,7 @@ export function KatoBulkChecker({ job, onEvidenceSaved }: { job: ReviewJob; onEv
   const percent = products.length ? Math.round((done / products.length) * 100) : 0;
   if (!rule || rule.supplierSteps[0]?.id !== "gaugemaster" || !products.length) return null;
 
-  return <section className="supplier-tab-controls kato-bulk-checker">
+  return <section className="supplier-tab-controls gaugemaster-bulk-checker">
     <div className="eyebrow">GAUGEMASTER · BULK SUPPLIER CHECK</div>
     <div className="supplier-search-row">
       <div><strong>Check the full {job.manufacturer} job</strong><p className="import-hint">Checks each eligible SKU sequentially on Gaugemaster, verifies the exact product code, captures stock wording and saves evidence locally. Ambiguous results and technical failures are never treated as out of stock.</p></div>
