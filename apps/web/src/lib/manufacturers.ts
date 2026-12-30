@@ -18,6 +18,10 @@ export interface SupplierStep {
   note?: string;
 }
 
+export type SupplierQuantityRule =
+  | { kind: "POSITIVE_OR_FALLBACK"; supplierId: string; fallbackSupplierId: string }
+  | { kind: "UNAVAILABLE_AT_OR_BELOW"; supplierId: string; threshold: number };
+
 export interface ManufacturerRule {
   id: string;
   name: string;
@@ -26,6 +30,7 @@ export interface ManufacturerRule {
   supplierSteps: SupplierStep[];
   stockLists: StockListRequirement[];
   recommendation: RecommendationPolicy;
+  quantityRule?: SupplierQuantityRule;
   requireExactCode: boolean;
   specialHandling?: string[];
   notes: string[];
@@ -82,6 +87,7 @@ export const INITIAL_MANUFACTURER_RULES: ManufacturerRule[] = [
     id: "rapido-trains-uk", name: "Rapido Trains UK", pilotOrder: 5,
     supplierSteps: [{ id: "rapido-order-portal", name: "Rapido Order Portal", method: "LIVE_SITE", note: "Availability is read from the order portal, not its search bar." }],
     stockLists: [], recommendation: archiveWhenUnavailable, requireExactCode: true,
+    quantityRule: { kind: "UNAVAILABLE_AT_OR_BELOW", supplierId: "rapido-order-portal", threshold: 5 },
     specialHandling: ["Rapido portal quantity of 5 or fewer is treated as unavailable."],
     notes: ["Use Ctrl+F in the order portal to locate the exact code."]
   },
@@ -93,6 +99,7 @@ export const INITIAL_MANUFACTURER_RULES: ManufacturerRule[] = [
     ],
     stockLists: [{ id: "hornby-stock-list", label: "Hornby stock list", format: "CSV", required: true, validationNote: "Exact product code; positive quantity is in stock. Zero or absent code triggers the Scalextric site check." }],
     recommendation: { ...archiveWhenUnavailable, requireApprovalForAvailable: true }, requireExactCode: true,
+    quantityRule: { kind: "POSITIVE_OR_FALLBACK", supplierId: "hornby-stock-list", fallbackSupplierId: "scalextric-site" },
     specialHandling: ["If the Scalextric website confirms availability, send the list to Warren before any archive decision."],
     notes: ["A product present on the Hornby stock list is normally treated as in stock for applicable brands; Scalextric uses its stated quantity rule."]
   },
