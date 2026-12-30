@@ -1,6 +1,6 @@
 // Read-only, operator-initiated inspection of the currently visible Gaugemaster Trade page.
 function collectGaugemasterPage() {
-  const text = (document.body?.innerText ?? "").replace(/\\s+/g, " ").trim();
+  const text = (document.body?.innerText ?? "").replace(/\s+/g, " ").trim();
   const structured = [];
   for (const node of document.querySelectorAll('script[type="application/ld+json"]')) {
     try {
@@ -21,10 +21,10 @@ function collectGaugemasterPage() {
     meta('meta[itemprop="sku"]'), meta('meta[property="product:retailer_item_id"]'),
     meta('meta[name="sku"]')
   ].filter(value => typeof value === "string" || typeof value === "number").map(String).filter(Boolean);
-  const codeLabel = text.match(/(?:product\\s*(?:code|ref(?:erence)?|number)|item\\s*code|sku)\\s*[:#-]?\\s*([A-Z0-9][A-Z0-9._/-]{1,})/i);
+  const codeLabel = text.match(/(?:product\s*(?:code|ref(?:erence)?|number)|item\s*code|sku)\s*[:#-]?\s*([A-Z0-9][A-Z0-9._/-]{1,})/i);
   if (codeLabel?.[1]) codeCandidates.push(codeLabel[1]);
   const availability = product.offers?.availability ?? product.offers?.[0]?.availability ?? meta('meta[property="product:availability"]') ?? "";
-  const availabilityText = [String(availability), ...Array.from(document.querySelectorAll('[class*="stock"],[id*="stock"],[class*="avail"],[id*="avail"]')).slice(0,8).map(el => el.textContent ?? "")].join(" ").replace(/\\s+/g," ").trim().slice(0,500);
+  const availabilityText = [String(availability), ...Array.from(document.querySelectorAll('[class*="stock"],[id*="stock"],[class*="avail"],[id*="avail"]')).slice(0,8).map(el => el.textContent ?? "")].join(" ").replace(/\s+/g," ").trim().slice(0,500);
   return {
     pageTitle: document.title,
     url: location.href,
