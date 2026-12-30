@@ -9,7 +9,7 @@ if (APP_ORIGINS.has(window.location.origin)) {
     if (event.source !== window || event.origin !== window.location.origin) return;
     const message = event.data;
     if (message?.source !== "SOM_WEB_APP" || typeof message.requestId !== "string") return;
-    if (!["SOM_CONNECTOR_PING", "SOM_OPEN_SUPPLIER_TAB", "SOM_ACTIVATE_SUPPLIER_TAB", "SOM_CLOSE_SUPPLIER_TAB"].includes(message.type)) return;
+    if (!["SOM_CONNECTOR_PING", "SOM_LIST_SUPPLIER_TABS", "SOM_OPEN_SUPPLIER_TAB", "SOM_ACTIVATE_SUPPLIER_TAB", "SOM_CLOSE_SUPPLIER_TAB"].includes(message.type)) return;
 
     const { source, requestId, ...command } = message;
     chrome.runtime.sendMessage(command, response => {
