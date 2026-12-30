@@ -18,6 +18,7 @@ export interface SupplierStep {
   method: SupplierMethod;
   note?: string;
   /** A missing exact code in this list explicitly triggers the next supplier step. */
+  presenceMeansAvailable?: boolean;
   missingCodeMeansFallback?: boolean;
 }
 
@@ -93,14 +94,14 @@ export const INITIAL_MANUFACTURER_RULES: ManufacturerRule[] = ([
   {
     id: "oxford-diecast", name: "Oxford Diecast", pilotOrder: 3,
     supplierSteps: [
-      { id: "oxford-diecast-list", name: "Oxford Diecast stock list", method: "STOCK_LIST" },
+      { id: "oxford-diecast-list", name: "Oxford Diecast stock list", method: "STOCK_LIST", presenceMeansAvailable: true, missingCodeMeansFallback: true },
       { id: "gaugemaster", name: "Gaugemaster", method: "LIVE_SITE" },
       { id: "john-ayrey", name: "John Ayrey", method: "LIVE_SITE" },
       { id: "cleveland-diecast", name: "Cleveland Diecast", method: "LIVE_SITE" }
     ],
-    stockLists: [{ id: "oxford-diecast-list", label: "Oxford Diecast stock list", format: "XLS", required: true, validationNote: "The supplied 21 Dec 2026 workbook has a Product code column and a Quantity column, but Quantity is blank throughout. Product-code presence alone is not an availability result; compare exact codes, then continue to the configured live suppliers unless a separate stock signal is supplied." }],
+    stockLists: [{ id: "oxford-diecast-list", label: "Oxford Diecast stock list", format: "XLS", required: true, validationNote: "An exact product-code match anywhere in this workbook confirms Oxford Diecast availability. Quantity is not used. A code absent from the list proceeds to the configured live supplier checks." }],
     recommendation: archiveWhenUnavailable, requireExactCode: true,
-    notes: ["The stock list is manually downloaded from Dropbox for each job.", "The inspected 21 Dec 2026 workbook contains 2,087 product rows; its Quantity column is blank. Exact code presence is recorded as PRESENT only and must not be converted into AVAILABLE or UNAVAILABLE."]
+    notes: ["The stock list is manually downloaded from Dropbox for each job.", "An exact product-code match anywhere in the supplied workbook means AVAILABLE; the Quantity column is ignored. An absent code proceeds to Gaugemaster, then John Ayrey and Cleveland Diecast."]
   },
   {
     id: "oxford-rail", name: "Oxford Rail", pilotOrder: 4,
