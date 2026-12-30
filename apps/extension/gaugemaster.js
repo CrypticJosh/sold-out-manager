@@ -156,7 +156,7 @@ function resolveExactSearchResult(expectedCode) {
       card.getAttribute("data-sku")
     ].join(" ");
     const explicitSku = normaliseCode(card.getAttribute("data-product-sku") || card.getAttribute("data-sku"));
-    const katoProduct = /\\bkato\\b/i.test(cardText);
+    const katoProduct = /\bkato\b/i.test(cardText);
     if (!exactCodeInText(cardText, expectedCode, { katoProduct }) &&
         !exactCodeCandidateMatches(explicitSku, expectedCode, { katoProduct })) continue;
     for (const link of card.querySelectorAll(productLinkSelector)) {
