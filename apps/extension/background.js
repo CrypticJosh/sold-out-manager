@@ -45,7 +45,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message?.type === "SOM_CONNECTOR_PING") {
-    sendResponse({ ok: true, connector: "sold-out-manager", version: "0.6.7" });
+    sendResponse({ ok: true, connector: "sold-out-manager", version: "0.6.8" });
     return false;
   }
 
