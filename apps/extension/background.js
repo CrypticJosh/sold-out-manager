@@ -49,6 +49,31 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return false;
   }
 
+
+  if (message?.type === "SOM_INSPECT_GAUGEMASTER_TAB") {
+    (async () => {
+      const ids = await getManagedTabs();
+      const tabId = Number.isInteger(message.tabId) ? message.tabId : (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0]?.id;
+      if (!Number.isInteger(tabId) || !ids.includes(tabId)) {
+        sendResponse({ ok: false, error: "Open Gaugemaster using the Sold Out Manager tab control before inspecting it." });
+        return;
+      }
+      const tab = await chrome.tabs.get(tabId);
+      const hostname = new URL(tab.url ?? "").hostname;
+      if (hostname !== "www.gaugemastertrade.com" && hostname !== "gaugemastertrade.com") {
+        sendResponse({ ok: false, error: "The selected managed tab is not a Gaugemaster Trade page." });
+        return;
+      }
+      chrome.tabs.sendMessage(tabId, { type: "SOM_GAUGEMASTER_READ_PAGE" }, response => {
+        const runtimeError = chrome.runtime.lastError?.message;
+        sendResponse(runtimeError
+          ? { ok: false, error: "Could not inspect this page. Refresh the Gaugemaster tab and try again." }
+          : { ok: true, inspection: response ?? null });
+      });
+    })().catch(() => sendResponse({ ok: false, error: "Gaugemaster page inspection failed." }));
+    return true;
+  }
+
   if (message?.type === "SOM_LIST_SUPPLIER_TABS") {
     (async () => {
       const ids = await getManagedTabs();
