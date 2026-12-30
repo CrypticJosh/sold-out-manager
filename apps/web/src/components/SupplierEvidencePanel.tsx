@@ -121,8 +121,23 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
       <div className="eyebrow">BROWSER TAB CONTROL</div>
       <p className="import-hint">Open a supplier page in your normal browser session. You remain in control of login, search and product-code verification.</p>
       <div className="supplier-tab-input-row">
-        <label>Supplier product or search URL<input type="url" value={supplierUrl} onChange={event => setSupplierUrl(event.target.value)} placeholder="https://supplier.example/…" /></label>
-        <button className="quiet-button" type="button" disabled={tabBusy || !supplierUrl.trim()} onClick={handleOpenSupplierTab}> {tabBusy ? "Working…" : "Open supplier tab"} </button>
+        <label className="supplier-url-field">
+          <span>Supplier product or search URL</span>
+          <input
+            type="url"
+            value={supplierUrl}
+            onChange={event => setSupplierUrl(event.target.value)}
+            placeholder="https://supplier-website.com/…"
+            aria-describedby="supplier-url-help"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+          />
+          <small id="supplier-url-help">Paste a product page or supplier search page. Secure HTTPS links only.</small>
+        </label>
+        <button className="quiet-button supplier-open-button" type="button" disabled={tabBusy || !supplierUrl.trim()} onClick={handleOpenSupplierTab}>
+          {tabBusy ? "Opening…" : "Open supplier tab"}
+        </button>
       </div>
       {managedTabId !== null && <div className="supplier-tab-actions"><span>Managed supplier tab · #{managedTabId}</span><button className="quiet-button" type="button" disabled={tabBusy} onClick={handleActivateSupplierTab}>Switch to tab</button><button className="quiet-button" type="button" disabled={tabBusy} onClick={handleCloseSupplierTab}>Close tab</button></div>}
       {tabMessage && <p className="import-hint" role="status">{tabMessage}</p>}
