@@ -178,12 +178,14 @@ export function GaugemasterBulkChecker({ job, onEvidenceSaved }: { job: ReviewJo
       <div className="supplier-batch-actions">
         {running
           ? <button className="quiet-button" type="button" onClick={pauseBatch}>Pause batch</button>
-          : <button className="primary-button" type="button" disabled={!queue.length || done >= queue.length} onClick={startOrResume}>{done ? "Resume batch" : "Start bulk check"}</button>}
+          : queue.length === 0
+            ? <button className="primary-button" type="button" disabled>No Gaugemaster tasks</button>
+            : <button className="primary-button" type="button" disabled={done >= queue.length && checkpoint?.status === "COMPLETED"} onClick={startOrResume}>{done >= queue.length && checkpoint?.status === "COMPLETED" ? "Batch completed" : done ? "Resume batch" : "Start bulk check"}</button>}
       </div>
     </div>
     <div className="supplier-batch-progress" role="progressbar" aria-valuemin={0} aria-valuemax={products.length} aria-valuenow={done}>
       <div className="supplier-batch-progress-track"><span style={{ width: `${percent}%` }} /></div>
-      <small>{done} of {queue.length} queued Gaugemaster tasks processed · {percent}% · {checkpoint?.status ?? "NOT STARTED"}</small>
+      <small>{queue.length === 0 ? "No products currently need a Gaugemaster check. All products are either resolved or waiting for another configured step." : `${done} of ${queue.length} queued Gaugemaster tasks processed · ${percent}% · ${checkpoint?.status ?? "NOT STARTED"}`}</small>
     </div>
     {checkpoint?.lastSku && <small>Last processed SKU: {checkpoint.lastSku}</small>}
     {message && <p className="import-hint" role="status">{message}</p>}
