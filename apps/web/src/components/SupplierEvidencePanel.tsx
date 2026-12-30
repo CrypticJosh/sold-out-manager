@@ -5,7 +5,7 @@ import { getManufacturerRule, getSupplierProductCode, isSupplierProductCodeMatch
 import { resolveSupplierSequence } from "../lib/supplierSequence";
 import { deleteSupplierEvidence, listSupplierEvidence, saveSupplierEvidence, type StoredSupplierEvidence } from "../lib/jobStore";
 import { activateSupplierTab, closeSupplierTab, inspectGaugemasterTab, listSupplierTabs, runGaugemasterLookup, searchGaugemasterBySku } from "../lib/connectorClient";
-import { KatoBulkChecker } from "./KatoBulkChecker";
+import { GaugemasterBulkChecker } from "./GaugemasterBulkChecker";
 
 const AVAILABILITY: SupplierAvailability[] = ["AVAILABLE", "UNAVAILABLE", "AVAILABLE_TO_ORDER", "NOT_FOUND", "AMBIGUOUS", "CHECK_FAILED"];
 
@@ -150,7 +150,7 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
   return <section className="supplier-evidence-panel">
     <div className="supplier-evidence-heading"><div><div className="eyebrow">SUPPLIER EVIDENCE</div><h4>Evidence ledger</h4></div><span className="step-label">{evidence.length} RECORDS</span></div>
     <p className="import-hint">Record a result observed during a supplier check. Manual records are clearly labelled and are not represented as automated checks. Evidence is stored locally with this job.</p>
-    <KatoBulkChecker job={job} onEvidenceSaved={items => setEvidence([...items].sort((a,b) => b.recordedAt.localeCompare(a.recordedAt)))}/>
+    <GaugemasterBulkChecker job={job} onEvidenceSaved={items => setEvidence([...items].sort((a,b) => b.recordedAt.localeCompare(a.recordedAt)))}/>
     <div className="supplier-tab-controls">
       <div className="eyebrow">BROWSER TAB CONTROL</div>
       <div className="supplier-search-row">
