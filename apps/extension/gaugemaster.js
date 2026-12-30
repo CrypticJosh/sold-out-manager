@@ -8,8 +8,11 @@ function exactCodeInText(value, expected) {
   const text = String(value ?? "").toUpperCase();
   const code = normaliseCode(expected);
   if (!code) return false;
-  const escaped = code.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp("(^|[^A-Z0-9])" + escaped + "([^A-Z0-9]|$)").test(text);
+  const index = text.indexOf(code);
+  if (index < 0) return false;
+  const before = index === 0 ? "" : text[index - 1];
+  const after = text[index + code.length] ?? "";
+  return (!before || !/[A-Z0-9]/.test(before)) && (!after || !/[A-Z0-9]/.test(after));
 }
 function collectStructuredProducts() {
   const products = [];
