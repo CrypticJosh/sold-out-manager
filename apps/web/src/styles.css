@@ -258,3 +258,19 @@ h2 { font-size:18px; }
 .stock-sample strong { color:var(--text); font-size:11px; }
 .stock-sample b { color:var(--subtle); }
 .stock-mapped { display:flex; align-items:center; gap:6px; color:var(--good); font-size:11px; }
+
+
+/* Exact stock-list match results */
+.stock-match-results { margin-top: 14px; padding: 14px; border: 1px solid var(--border, #343b49); border-radius: 10px; background: var(--surface-raised, rgba(127,127,127,.06)); }
+.stock-match-summary { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 12px; color: var(--text-secondary, #aab2c0); font-size: 13px; }
+.stock-match-summary strong { color: var(--text-primary, inherit); font-variant-numeric: tabular-nums; }
+.stock-match-table-wrap { max-height: 360px; overflow: auto; border: 1px solid var(--border, #343b49); border-radius: 8px; }
+.stock-match-table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
+.stock-match-table th, .stock-match-table td { padding: 9px 11px; border-bottom: 1px solid var(--border, #343b49); vertical-align: top; }
+.stock-match-table th { position: sticky; top: 0; z-index: 1; background: var(--surface, #202632); color: var(--text-secondary, #aab2c0); font-weight: 600; }
+.stock-match-table td:first-child { font-weight: 600; white-space: nowrap; }
+.match-status { display: inline-block; padding: 3px 7px; border-radius: 5px; background: rgba(127,127,127,.13); font-size: 11px; font-weight: 650; white-space: nowrap; }
+.match-available, .match-present { color: var(--success, #65c994); }
+.match-check_fallback { color: var(--warning, #e6b65c); }
+.match-not_found, .match-manual_review { color: var(--text-secondary, #aab2c0); }
+.stock-match-note { margin: 10px 0 0; color: var(--text-secondary, #aab2c0); font-size: 12px; line-height: 1.5; }

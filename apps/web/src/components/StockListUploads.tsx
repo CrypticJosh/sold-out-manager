@@ -4,12 +4,14 @@ import type { ReviewJob } from "@sold-out-manager/shared";
 import { getManufacturerRule } from "../lib/manufacturers";
 import { parseCsv } from "../lib/productImport";
 import { deleteJobFile, listJobFiles, saveJobFile, type StoredJobFile } from "../lib/jobStore";
+import { matchProductsToStockList, type StockListMatch } from "../lib/stockListMatch";
 
 type CsvPreview = { headers: string[]; sample: string[][]; rows: number };
 export function StockListUploads({ jobs }: { jobs: ReviewJob[] }) {
   const [jobId, setJobId] = useState("");
   const [files, setFiles] = useState<StoredJobFile[]>([]);
   const [previews, setPreviews] = useState<Record<string, CsvPreview>>({});
+  const [matchResults, setMatchResults] = useState<Record<string, StockListMatch[]>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const job = jobs.find(item => item.id === jobId) ?? jobs[0];
@@ -19,7 +21,7 @@ export function StockListUploads({ jobs }: { jobs: ReviewJob[] }) {
 
   useEffect(() => { if (job && !jobId) setJobId(job.id); }, [job, jobId]);
   useEffect(() => {
-    if (!job) { setFiles([]); return; }
+    if (!job) { setFiles([]); setMatchResults({}); return; }
     let active = true;
     listJobFiles(job.id).then(async loaded => {
       if (!active) return;
@@ -35,6 +37,29 @@ export function StockListUploads({ jobs }: { jobs: ReviewJob[] }) {
     }).catch(reason => setError(reason instanceof Error ? reason.message : "Could not load uploaded files."));
     return () => { active = false; };
   }, [job?.id]);
+
+  useEffect(() => {
+    let active = true;
+    async function calculateMatches() {
+      if (!job?.productRows?.length) { setMatchResults({}); return; }
+      const mapped = currentFiles.filter(file => file.format === "CSV" && file.validationStatus === "MAPPED" && !!file.codeColumn);
+      const results = await Promise.all(mapped.map(async file => {
+        try {
+          const matches = matchProductsToStockList(await file.blob.text(), job.productRows ?? [], {
+            codeColumn: file.codeColumn!,
+            quantityColumn: file.quantityColumn,
+            positiveQuantityUsesFallback: job.manufacturerId === "scalextric" && file.requirementId === "hornby-stock-list"
+          });
+          return [file.id, matches] as const;
+        } catch (reason) {
+          return [file.id, [{ sku: "—", status: "MANUAL_REVIEW" as const, explanation: reason instanceof Error ? reason.message : "Could not match this stock list." }]] as const;
+        }
+      }));
+      if (active) setMatchResults(Object.fromEntries(results));
+    }
+    void calculateMatches();
+    return () => { active = false; };
+  }, [job?.id, job?.manufacturerId, job?.productRows, files]);
 
   async function handleUpload(requirementId: string, format: "CSV" | "XLS", file?: File) {
     if (!file || !job) return;
@@ -97,7 +122,17 @@ export function StockListUploads({ jobs }: { jobs: ReviewJob[] }) {
               <label>Product code / SKU column<select value={uploaded.codeColumn ?? ""} onChange={event => void updateMapping(uploaded, "codeColumn", event.target.value)}><option value="">Select column…</option>{preview.headers.map(header => <option key={header} value={header}>{header}</option>)}</select></label>
               {requirement.requiresQuantityColumn && <label>Quantity column<select value={uploaded.quantityColumn ?? ""} onChange={event => void updateMapping(uploaded, "quantityColumn", event.target.value)}><option value="">Select column…</option>{preview.headers.map(header => <option key={header} value={header}>{header}</option>)}</select></label>}
               {preview.sample.length > 0 && <div className="stock-sample"><strong>Sample rows</strong>{preview.sample.map((row, index) => <div key={index}>{row.map((value, i) => <span key={i}><b>{preview.headers[i] || `Column ${i+1}`}:</b> {value || "—"}</span>)}</div>)}</div>}
-              {uploaded.validationStatus === "MAPPED" && <div className="stock-mapped"><CheckCircle2 size={14}/> Required columns mapped. Content matching has not yet been run.</div>}
+              {uploaded.validationStatus === "MAPPED" && <div className="stock-mapped"><CheckCircle2 size={14}/> Required columns mapped. Exact matching runs against this job's saved product snapshot.</div>}
+              {matchResults[uploaded.id] && <div className="stock-match-results">
+                <div className="stock-match-summary">{(["AVAILABLE", "PRESENT", "CHECK_FALLBACK", "NOT_FOUND", "MANUAL_REVIEW"] as const).map(status => {
+                  const count = matchResults[uploaded.id].filter(item => item.status === status).length;
+                  return count ? <span key={status}><strong>{count}</strong> {status.replaceAll("_", " ").toLowerCase()}</span> : null;
+                })}</div>
+                <div className="stock-match-table-wrap"><table className="stock-match-table"><thead><tr><th>SKU</th><th>Result</th><th>Quantity</th><th>Explanation</th></tr></thead><tbody>
+                  {matchResults[uploaded.id].map((item, index) => <tr key={item.sku + ":" + index}><td>{item.sku}</td><td><span className={"match-status match-" + item.status.toLowerCase()}>{item.status.replaceAll("_", " ")}</span></td><td>{item.quantity ?? "—"}</td><td>{item.explanation}</td></tr>)}
+                </tbody></table></div>
+                <p className="stock-match-note">NOT FOUND is not proof of unavailability. CHECK FALLBACK means continue to the configured supplier website. No supplier checks or Shopify changes are triggered.</p>
+              </div>}
             </div>}
             {uploaded.format === "XLS" && <div className="import-hint">Legacy Excel workbook retained. XLS parsing and column mapping remain pending a real Oxford Diecast sample.</div>}
           </div> : <label className="upload-button stock-file-picker"><Upload size={15}/>{busy ? "Saving…" : `Choose ${requirement.format} file`}<input type="file" accept={requirement.format === "CSV" ? ".csv,text/csv" : ".xls,application/vnd.ms-excel"} disabled={busy} onChange={event => { void handleUpload(requirement.id, requirement.format, event.target.files?.[0]); event.target.value = ""; }}/></label>}
