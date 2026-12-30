@@ -73,6 +73,29 @@ describe("ordered supplier sequence", () => {
     )).toMatchObject({ status: "UNAVAILABLE" });
   });
 
+  it("advances from Gaugemaster after a settled first-ten search with no exact result", () => {
+    const noExact = result({
+      supplierId: "gaugemaster",
+      supplierName: "Gaugemaster",
+      matchedCode: null,
+      availability: "UNAVAILABLE",
+      matchType: "NO_EXACT_RESULT",
+      rawAvailability: "No exact supplier product was present in the first 10 search results."
+    });
+    const dapolSteps: SupplierStep[] = [
+      { id: "gaugemaster", name: "Gaugemaster", method: "LIVE_SITE" },
+      { id: "dapol-stock-list", name: "Dapol stock list", method: "STOCK_LIST" }
+    ];
+    expect(resolveSupplierSequence("SKU-1", dapolSteps, [noExact])).toMatchObject({
+      status: "CHECK_SUPPLIER", nextStep: { id: "dapol-stock-list" }
+    });
+  });
+
+  it("does not accept a no-exact-result marker from an unconfigured live supplier", () => {
+    const invalid = result({ matchType: "NO_EXACT_RESULT", matchedCode: null, availability: "UNAVAILABLE" });
+    expect(resolveSupplierSequence("SKU-1", steps, [invalid])).toMatchObject({ status: "MANUAL_REVIEW" });
+  });
+
   it("flags out-of-order supplier evidence", () => {
     const second = result({ supplierId: "second", supplierName: "Second supplier" });
     expect(resolveSupplierSequence("SKU-1", steps, [second])).toMatchObject({ status: "MANUAL_REVIEW" });

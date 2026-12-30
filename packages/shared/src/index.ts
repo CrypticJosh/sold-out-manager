@@ -43,6 +43,8 @@ export interface SupplierCheckResult {
   productUrl: string | null;
   checkedAt: string;
   detail?: string;
+  /** A settled Gaugemaster first-ten search with no exact product card. */
+  matchType?: "EXACT_PRODUCT" | "NO_EXACT_RESULT";
 }
 
 export interface ProductReview {
