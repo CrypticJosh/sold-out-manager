@@ -264,6 +264,9 @@ h2 { font-size:18px; }
 .stock-match-results { margin-top: 14px; padding: 14px; border: 1px solid var(--border, #343b49); border-radius: 10px; background: var(--surface-raised, rgba(127,127,127,.06)); }
 .stock-match-summary { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 12px; color: var(--text-secondary, #aab2c0); font-size: 13px; }
 .stock-match-summary strong { color: var(--text-primary, inherit); font-variant-numeric: tabular-nums; }
+.stock-match-actions { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:-2px 0 12px; color:var(--text-secondary, #aab2c0); font-size:12px; }
+.stock-match-actions .quiet-button { flex:0 0 auto; }
+@media(max-width:650px) { .stock-match-actions { align-items:flex-start; flex-direction:column; } }
 .stock-match-table-wrap { max-height: 360px; overflow: auto; border: 1px solid var(--border, #343b49); border-radius: 8px; }
 .stock-match-table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
 .stock-match-table th, .stock-match-table td { padding: 9px 11px; border-bottom: 1px solid var(--border, #343b49); vertical-align: top; }
