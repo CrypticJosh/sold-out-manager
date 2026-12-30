@@ -4,7 +4,20 @@ import type { ReviewJob } from "@sold-out-manager/shared";
 const DATABASE = "sold-out-manager";
 const STORE = "imports";
 const JOB_STORE = "jobs";
-const VERSION = 2;
+const FILE_STORE = "job-files";
+const VERSION = 3;
+
+export interface StoredJobFile {
+  id: string;
+  jobId: string;
+  requirementId: string;
+  fileName: string;
+  format: "CSV" | "XLSX";
+  size: number;
+  uploadedAt: string;
+  blob: Blob;
+  validationStatus: "AWAITING_VALIDATION";
+}
 
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -13,88 +26,74 @@ function openDatabase(): Promise<IDBDatabase> {
       const db = request.result;
       if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: "id" });
       if (!db.objectStoreNames.contains(JOB_STORE)) db.createObjectStore(JOB_STORE, { keyPath: "id" });
+      if (!db.objectStoreNames.contains(FILE_STORE)) {
+        const files = db.createObjectStore(FILE_STORE, { keyPath: "id" });
+        files.createIndex("jobId", "jobId", { unique: false });
+      }
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error("Could not open local job storage."));
   });
 }
 
+async function runTransaction<T>(storeName: string, mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T>, message: string): Promise<T> {
+  const db = await openDatabase();
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const transaction = db.transaction(storeName, mode);
+      const request = action(transaction.objectStore(storeName));
+      let result: T;
+      request.onsuccess = () => { result = request.result; };
+      request.onerror = () => reject(request.error ?? new Error(message));
+      transaction.oncomplete = () => resolve(result);
+      transaction.onerror = () => reject(transaction.error ?? new Error(message));
+      transaction.onabort = () => reject(transaction.error ?? new Error(message));
+    });
+  } finally { db.close(); }
+}
+
 export async function saveImport(result: ImportResult): Promise<void> {
-  const db = await openDatabase();
-  await new Promise<void>((resolve, reject) => {
-    const transaction = db.transaction(STORE, "readwrite");
-    transaction.objectStore(STORE).put({ id: "latest", result });
-    transaction.oncomplete = () => resolve();
-    transaction.onerror = () => reject(transaction.error ?? new Error("Could not save the import."));
-    transaction.onabort = () => reject(transaction.error ?? new Error("The import save was cancelled."));
-  });
-  db.close();
+  await runTransaction(STORE, "readwrite", store => store.put({ id: "latest", result }), "Could not save the import.");
 }
-
 export async function loadImport(): Promise<ImportResult | null> {
-  const db = await openDatabase();
-  const result = await new Promise<ImportResult | null>((resolve, reject) => {
-    const request = db.transaction(STORE, "readonly").objectStore(STORE).get("latest");
-    request.onsuccess = () => resolve((request.result?.result as ImportResult | undefined) ?? null);
-    request.onerror = () => reject(request.error ?? new Error("Could not restore the saved import."));
-  });
-  db.close();
-  return result;
+  const record = await runTransaction<{ result?: ImportResult } | undefined>(STORE, "readonly", store => store.get("latest"), "Could not restore the saved import.");
+  return record?.result ?? null;
 }
-
 export async function clearImport(): Promise<void> {
-  const db = await openDatabase();
-  await new Promise<void>((resolve, reject) => {
-    const transaction = db.transaction(STORE, "readwrite");
-    transaction.objectStore(STORE).delete("latest");
-    transaction.oncomplete = () => resolve();
-    transaction.onerror = () => reject(transaction.error ?? new Error("Could not clear local job storage."));
-  });
-  db.close();
+  await runTransaction(STORE, "readwrite", store => store.delete("latest"), "Could not clear local job storage.");
 }
-
-/** Persist a job checkpoint in this browser profile so refreshes do not lose progress. */
 export async function saveReviewJob(job: ReviewJob): Promise<void> {
-  const db = await openDatabase();
-  await new Promise<void>((resolve, reject) => {
-    const transaction = db.transaction(JOB_STORE, "readwrite");
-    transaction.objectStore(JOB_STORE).put(job);
-    transaction.oncomplete = () => resolve();
-    transaction.onerror = () => reject(transaction.error ?? new Error("Could not save the job checkpoint."));
-    transaction.onabort = () => reject(transaction.error ?? new Error("The job checkpoint save was cancelled."));
-  });
-  db.close();
+  await runTransaction(JOB_STORE, "readwrite", store => store.put(job), "Could not save the job checkpoint.");
 }
-
 export async function loadReviewJob(id: string): Promise<ReviewJob | null> {
-  const db = await openDatabase();
-  const job = await new Promise<ReviewJob | null>((resolve, reject) => {
-    const request = db.transaction(JOB_STORE, "readonly").objectStore(JOB_STORE).get(id);
-    request.onsuccess = () => resolve((request.result as ReviewJob | undefined) ?? null);
-    request.onerror = () => reject(request.error ?? new Error("Could not restore the job checkpoint."));
-  });
-  db.close();
-  return job;
+  return (await runTransaction<ReviewJob | undefined>(JOB_STORE, "readonly", store => store.get(id), "Could not restore the job checkpoint.")) ?? null;
 }
-
 export async function listReviewJobs(): Promise<ReviewJob[]> {
-  const db = await openDatabase();
-  const jobs = await new Promise<ReviewJob[]>((resolve, reject) => {
-    const request = db.transaction(JOB_STORE, "readonly").objectStore(JOB_STORE).getAll();
-    request.onsuccess = () => resolve((request.result as ReviewJob[]).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
-    request.onerror = () => reject(request.error ?? new Error("Could not list saved jobs."));
-  });
-  db.close();
-  return jobs;
+  return (await runTransaction<ReviewJob[]>(JOB_STORE, "readonly", store => store.getAll(), "Could not list saved jobs.")).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
-
 export async function deleteReviewJob(id: string): Promise<void> {
   const db = await openDatabase();
-  await new Promise<void>((resolve, reject) => {
-    const transaction = db.transaction(JOB_STORE, "readwrite");
-    transaction.objectStore(JOB_STORE).delete(id);
-    transaction.oncomplete = () => resolve();
-    transaction.onerror = () => reject(transaction.error ?? new Error("Could not delete the saved job."));
-  });
-  db.close();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction([JOB_STORE, FILE_STORE], "readwrite");
+      transaction.objectStore(JOB_STORE).delete(id);
+      const index = transaction.objectStore(FILE_STORE).index("jobId");
+      const request = index.openKeyCursor(IDBKeyRange.only(id));
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (cursor) { transaction.objectStore(FILE_STORE).delete(cursor.primaryKey); cursor.continue(); }
+      };
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error ?? new Error("Could not delete the saved job."));
+    });
+  } finally { db.close(); }
+}
+export async function saveJobFile(file: StoredJobFile): Promise<void> {
+  await runTransaction(FILE_STORE, "readwrite", store => store.put(file), "Could not save the stock-list file.");
+}
+export async function listJobFiles(jobId: string): Promise<StoredJobFile[]> {
+  return runTransaction<StoredJobFile[]>(FILE_STORE, "readonly", store => store.index("jobId").getAll(IDBKeyRange.only(jobId)), "Could not load the job's stock-list files.");
+}
+export async function deleteJobFile(id: string): Promise<void> {
+  await runTransaction(FILE_STORE, "readwrite", store => store.delete(id), "Could not remove the stock-list file.");
 }
