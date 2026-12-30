@@ -162,7 +162,7 @@ export const INITIAL_MANUFACTURER_RULES: ManufacturerRule[] = [
     stockLists: [], recommendation: markUnavailableWhenGone, requireExactCode: true,
     notes: ["No alternative supplier checks. Confirmed unavailable means recommend unavailable/NLA; never auto-archive."]
   }
-];
+].sort((a, b) => a.pilotOrder - b.pilotOrder);
 
 export function getManufacturerRule(id: string): ManufacturerRule | undefined {
   return INITIAL_MANUFACTURER_RULES.find(rule => rule.id === id);
