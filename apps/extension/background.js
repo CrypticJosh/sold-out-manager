@@ -74,31 +74,39 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     };
     (async () => {
       const ids = await getManagedTabs();
+      // Prefer the caller's tab ID, but recover automatically if the page
+      // checkpoint or service-worker session has a stale/missing ID. Search
+      // both the managed registry and existing browser tabs before creating
+      // anything: a Gaugemaster tab already open is always reusable.
       let reuseTabId = requestedTabId;
-      if (reuseTabId === null) {
-        for (const id of ids) {
-          try {
-            const tab = await chrome.tabs.get(id);
-            if (["www.gaugemastertrade.com", "gaugemastertrade.com"].includes(new URL(tab.url ?? "").hostname)) {
-              reuseTabId = id;
-              break;
-            }
-          } catch { /* stale managed tab; continue looking */ }
-        }
+      const candidates = [...new Set([
+        ...(Number.isInteger(reuseTabId) ? [reuseTabId] : []),
+        ...ids,
+        ...(await chrome.tabs.query({})).map(tab => tab.id).filter(Number.isInteger)
+      ])];
+      for (const id of candidates) {
+        try {
+          const tab = await chrome.tabs.get(id);
+          const host = new URL(tab.url ?? "").hostname;
+          if (host === "www.gaugemastertrade.com" || host === "gaugemastertrade.com") {
+            reuseTabId = id;
+            break;
+          }
+        } catch { /* stale tab ID; continue looking */ }
       }
       if (reuseTabId !== null) {
-        if (!ids.includes(reuseTabId)) { sendResponse({ ok: false, error: "The requested reuse tab is not managed by Sold Out Manager." }); return; }
         try {
           const existing = await chrome.tabs.get(reuseTabId);
           const host = new URL(existing.url ?? "").hostname;
           if (host !== "www.gaugemastertrade.com" && host !== "gaugemastertrade.com") {
-            sendResponse({ ok: false, error: "The reuse tab is not on Gaugemaster Trade." }); return;
+            sendResponse({ ok: false, error: "The selected reuse tab is not on Gaugemaster Trade." }); return;
           }
+          await setManagedTabs([...ids, reuseTabId]);
           chrome.tabs.update(reuseTabId, { url: url.href, active: true }, async updated => {
             if (chrome.runtime.lastError) { sendResponse({ ok: false, error: chrome.runtime.lastError.message }); return; }
             await openSearchTab(updated);
           });
-        } catch { sendResponse({ ok: false, error: "The managed supplier tab is no longer available." }); }
+        } catch { sendResponse({ ok: false, error: "The Gaugemaster supplier tab is no longer available." }); }
       } else {
         chrome.tabs.create({ url: url.href, active: true }, openSearchTab);
       }
