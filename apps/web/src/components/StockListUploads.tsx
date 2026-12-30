@@ -30,18 +30,29 @@ export function StockListUploads({ jobs }: { jobs: ReviewJob[] }) {
   const [matchResults, setMatchResults] = useState<Record<string, StockListMatch[]>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [jobFileSummaries, setJobFileSummaries] = useState<Record<string, StoredJobFile[]>>({});
   const job = jobs.find(item => item.id === jobId) ?? jobs[0];
   const rule = job?.manufacturerId ? getManufacturerRule(job.manufacturerId) : undefined;
   const requirements = rule?.stockLists ?? [];
   const currentFiles = files.filter(file => file.jobId === job?.id);
 
   useEffect(() => { if (job && !jobId) setJobId(job.id); }, [job, jobId]);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all(jobs.map(async item => [item.id, await listJobFiles(item.id)] as const))
+      .then(entries => { if (active) setJobFileSummaries(Object.fromEntries(entries)); })
+      .catch(reason => { if (active) setError(reason instanceof Error ? reason.message : "Could not load job intake summaries."); });
+    return () => { active = false; };
+  }, [jobs]);
+
   useEffect(() => {
     if (!job) { setFiles([]); setMatchResults({}); return; }
     let active = true;
     listJobFiles(job.id).then(async loaded => {
       if (!active) return;
       setFiles(loaded);
+      setJobFileSummaries(current => ({ ...current, [job.id]: loaded }));
       const entries = await Promise.all(loaded.filter(file => file.format === "CSV").map(async file => {
         try {
           const rows = parseCsv(await file.blob.text());
@@ -102,6 +113,7 @@ export function StockListUploads({ jobs }: { jobs: ReviewJob[] }) {
       };
       await saveJobFile(stored);
       setFiles(current => [...current.filter(item => item.id !== stored.id), stored]);
+      setJobFileSummaries(current => ({ ...current, [job.id]: [...(current[job.id] ?? []).filter(item => item.id !== stored.id), stored] }));
       if (preview) setPreviews(current => ({ ...current, [stored.id]: preview! }));
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not save the file."); }
     finally { setBusy(false); }
@@ -116,7 +128,7 @@ export function StockListUploads({ jobs }: { jobs: ReviewJob[] }) {
   }
 
   async function removeFile(file: StoredJobFile) {
-    try { await deleteJobFile(file.id); setFiles(current => current.filter(item => item.id !== file.id)); setPreviews(current => { const next = { ...current }; delete next[file.id]; return next; }); }
+    try { await deleteJobFile(file.id); setFiles(current => current.filter(item => item.id !== file.id)); setJobFileSummaries(current => ({ ...current, [file.jobId]: (current[file.jobId] ?? []).filter(item => item.id !== file.id) })); setPreviews(current => { const next = { ...current }; delete next[file.id]; return next; }); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "Could not remove the file."); }
   }
 
@@ -124,6 +136,24 @@ export function StockListUploads({ jobs }: { jobs: ReviewJob[] }) {
   return <section className="panel stock-upload-panel">
     <div className="panel-title-row"><div><div className="eyebrow">MILESTONE 3 · STOCK-LIST INTAKE</div><h2>Supplier stock-list uploads</h2></div><span className="step-label">LOCAL FILES</span></div>
     <p className="panel-copy">Attach the stock lists needed for a saved manufacturer job. Originals are kept in this browser profile. Uploading does not start supplier checks or change Shopify.</p>
+    <div className="job-intake-overview" aria-label="Stock-list intake progress by job">
+      {jobs.map(item => {
+        const itemRule = item.manufacturerId ? getManufacturerRule(item.manufacturerId) : undefined;
+        const required = itemRule?.stockLists.filter(entry => entry.required) ?? [];
+        const itemFiles = jobFileSummaries[item.id] ?? [];
+        const complete = required.filter(entry => {
+          const uploadedFile = itemFiles.find(file => file.requirementId === entry.id);
+          return uploadedFile?.validationStatus === "MAPPED";
+        }).length;
+        const outstanding = required.length - complete;
+        const noPrerequisite = required.length === 0;
+        return <button type="button" className={"job-intake-card" + (job?.id === item.id ? " selected" : "")} key={item.id} onClick={() => setJobId(item.id)} aria-pressed={job?.id === item.id}>
+          <span className="job-intake-card-heading"><strong>{item.manufacturer}</strong><span>{noPrerequisite ? "No required list" : outstanding === 0 ? "Intake complete" : "Action needed"}</span></span>
+          <span className="job-intake-progress"><span style={{ width: `${noPrerequisite ? 100 : (complete / required.length) * 100}%` }} /></span>
+          <small>{noPrerequisite ? "No required stock-list upload" : `${complete} of ${required.length} required stock lists mapped`}</small>
+        </button>;
+      })}
+    </div>
     <label className="stock-job-select">Review job<select value={job?.id ?? ""} onChange={event => setJobId(event.target.value)}>{jobs.map(item => <option key={item.id} value={item.id}>{item.manufacturer} · {item.totalProducts} products · {item.status}</option>)}</select></label>
     {!requirements.length ? <p className="empty-state">This manufacturer has no stock-list upload requirement in the current pilot rules.</p> : <div className="stock-requirements">
       {requirements.map(requirement => {
