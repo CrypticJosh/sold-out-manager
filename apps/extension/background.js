@@ -88,9 +88,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return;
       }
       const current = await chrome.tabs.get(tabId);
-      const host = new URL(current.url ?? "").hostname;
+      const currentUrl = new URL(current.url ?? "");
+      const host = currentUrl.hostname;
       if (host !== "www.gaugemastertrade.com" && host !== "gaugemastertrade.com") {
         sendResponse({ ok: false, error: "The managed tab is not on Gaugemaster Trade." });
+        return;
+      }
+      if (!currentUrl.pathname.startsWith("/catalogsearch/result")) {
+        sendResponse({ ok: true, lookup: {
+          status: "NOT_SEARCH_RESULTS_PAGE", expectedCode,
+          note: "Run a fresh Gaugemaster search for this code first. The current page was not treated as search results."
+        }});
         return;
       }
       const searchResult = await new Promise(resolve => chrome.tabs.sendMessage(tabId, {
