@@ -34,3 +34,10 @@ Every extension code change must bump the version before merge. Keep the version
 - Supplier evidence must be explicitly confirmed against the exact Shopify SKU before it can advance the ordered supplier workflow. New evidence starts as ambiguous until the operator classifies the observed result.
 
 Supplier URLs must be complete HTTPS URLs. The extension does not guess supplier URLs, store credentials, or bypass supplier access controls. Gaugemaster inspection reads the visible page only when the operator requests it; detected codes and stock wording must be verified manually.
+
+
+## Version 0.6.2
+
+- Gaugemaster exact-match lookup now retries transient empty results while Magento finishes rendering its product cards.
+- The web app automatically runs exact-match resolution after opening a Gaugemaster search and opens only one unambiguous exact match.
+- Ambiguous and missing matches remain manual-review outcomes; no stock classification or evidence is saved automatically.
