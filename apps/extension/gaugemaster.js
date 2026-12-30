@@ -135,13 +135,12 @@ function resolveExactSearchResult(expectedCode) {
   // could climb into a page-wide wrapper containing the SKU and then collect
   // every visible navigation link (Home, Compare Products, category links).
   // That produced false AMBIGUOUS_MATCH outcomes unrelated to products.
-  // Apply the agreed availability cutoff: only the first 10 visible product
-  // cards on the supplier's first results page count. Do not crawl later cards
-  // or paginate; absence from this bounded result set is handled by the batch
-  // workflow as unavailable, while technical/page failures remain failures.
+  // Inspect every currently rendered, visible product card on the search
+  // results page. Do not paginate or follow unrelated links. This avoids
+  // missing an exact product merely because it appears below the first 10
+  // cards, while retaining strict code verification and ambiguity handling.
   const cards = Array.from(new Set(document.querySelectorAll(cardSelector)))
-    .filter(card => card.getClientRects().length > 0)
-    .slice(0, 10);
+    .filter(card => card.getClientRects().length > 0);
   for (const card of cards) {
     if (card.getClientRects().length === 0) continue;
     const cardText = [
@@ -162,8 +161,8 @@ function resolveExactSearchResult(expectedCode) {
     status: found.length === 1 ? "EXACT_MATCH" : found.length === 0 ? "NO_EXACT_MATCH" : "AMBIGUOUS_MATCH",
     matches: found.slice(0, 8),
     scannedResults: cards.length,
-    resultLimit: 10,
-    note: "Only the first 10 visible Magento product cards are checked. Navigation, category, comparison and search links are excluded; the exact supplier code must appear in the matching product card or its explicit SKU attribute. No exact match within these 10 results is treated as unavailable by the batch workflow."
+    resultLimit: null,
+    note: "All currently rendered visible Magento product cards are checked; pagination is not followed. Navigation, category, comparison and search links are excluded; the exact supplier code must appear in the matching product card or its explicit SKU attribute. No exact match in the rendered results is returned as NO_EXACT_MATCH."
   };
 }
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
