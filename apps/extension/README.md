@@ -1,5 +1,11 @@
 # Sold Out Manager Connector
 
+## Version 0.6.6
+
+- Gaugemaster Kato product-page verification recognises the supplier's internal `K`-prefixed SKU (for example `K10-008A`) as the manufacturer-facing code (`10-008A`) only when the page identifies the product as Kato. The detected supplier SKU is still retained for evidence; unrelated products do not receive this equivalence.
+- Stock wording remains captured verbatim and requires operator interpretation and explicit evidence saving.
+
+
 Manifest V3 extension for Chrome and Opera-compatible Chromium browsers.
 
 
