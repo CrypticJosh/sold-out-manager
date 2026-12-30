@@ -97,16 +97,16 @@ function resolveExactSearchResult(expectedCode) {
     let url;
     try { url = new URL(anchor.href); } catch { return; }
     if (url.protocol !== "https:" || !allowedHosts.has(url.hostname)) return;
-    const path = url.pathname.replace(/\\/+$/, "") || "/";
+    const path = url.pathname.replace(/\/+$/, "") || "/";
     // Never treat navigation, category, compare, account or search links as
     // products, even when a broad page container happens to contain the SKU.
-    if (path === "/" || /\\/(?:catalogsearch|catalog|compare|wishlist|customer|checkout|sales|contact|about)(?:\\/|$)/i.test(path)) return;
-    if (!/\\.html$/i.test(path) && !/\\/product\\//i.test(path)) return;
+    if (path === "/" || /\/(?:catalogsearch|catalog|compare|wishlist|customer|checkout|sales|contact|about)(?:\/|$)/i.test(path)) return;
+    if (!/\.html$/i.test(path) && !/\/product\//i.test(path)) return;
     url.hash = "";
     matches.set(url.href, {
       url: url.href,
       label: String(anchor.innerText || anchor.getAttribute("title") || cardText || "")
-        .replace(/\\s+/g, " ").trim().slice(0, 220)
+        .replace(/\s+/g, " ").trim().slice(0, 220)
     });
   };
 
