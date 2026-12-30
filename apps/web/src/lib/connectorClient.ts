@@ -1,24 +1,57 @@
-export async function pingBrowserConnector(timeoutMs = 1200): Promise<boolean> {
-  if (typeof window === "undefined") return false;
+type ConnectorResponse = {
+  ok: boolean;
+  tabId?: number;
+  url?: string;
+  error?: string | null;
+};
+
+function sendConnectorCommand(type: string, payload: Record<string, unknown> = {}, timeoutMs = 10000): Promise<ConnectorResponse> {
+  if (typeof window === "undefined") return Promise.resolve({ ok: false, error: "Browser connector is unavailable." });
   const requestId = `som-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
   return new Promise(resolve => {
     let settled = false;
-    const finish = (connected: boolean) => {
+    const finish = (response: ConnectorResponse) => {
       if (settled) return;
       settled = true;
       window.clearTimeout(timeout);
       window.removeEventListener("message", onMessage);
-      resolve(connected);
+      resolve(response);
     };
     const onMessage = (event: MessageEvent) => {
       if (event.source !== window || event.origin !== window.location.origin) return;
       if (event.data?.source !== "SOM_EXTENSION" || event.data?.type !== "SOM_CONNECTOR_RESPONSE") return;
       if (event.data.requestId !== requestId) return;
-      finish(event.data.ok === true);
+      finish(event.data.data ?? { ok: event.data.ok === true, error: event.data.error });
     };
-    const timeout = window.setTimeout(() => finish(false), timeoutMs);
+    const timeout = window.setTimeout(() => finish({ ok: false, error: "The browser extension did not respond. Check that it is enabled and reloaded." }), timeoutMs);
     window.addEventListener("message", onMessage);
-    window.postMessage({ source: "SOM_WEB_APP", type: "SOM_CONNECTOR_PING", requestId }, window.location.origin);
+    window.postMessage({ source: "SOM_WEB_APP", type, requestId, ...payload }, window.location.origin);
   });
+}
+
+export async function pingBrowserConnector(timeoutMs = 1200): Promise<boolean> {
+  const response = await sendConnectorCommand("SOM_CONNECTOR_PING", {}, timeoutMs);
+  return response.ok === true;
+}
+
+export function openSupplierTab(value: string): Promise<ConnectorResponse> {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return Promise.resolve({ ok: false, error: "Enter a complete supplier URL." });
+  }
+  if (url.protocol !== "https:" || url.username || url.password) {
+    return Promise.resolve({ ok: false, error: "Supplier tabs must use a valid HTTPS URL." });
+  }
+  return sendConnectorCommand("SOM_OPEN_SUPPLIER_TAB", { url: url.href });
+}
+
+export function activateSupplierTab(tabId: number): Promise<ConnectorResponse> {
+  return sendConnectorCommand("SOM_ACTIVATE_SUPPLIER_TAB", { tabId });
+}
+
+export function closeSupplierTab(tabId: number): Promise<ConnectorResponse> {
+  return sendConnectorCommand("SOM_CLOSE_SUPPLIER_TAB", { tabId });
 }
