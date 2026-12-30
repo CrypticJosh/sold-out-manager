@@ -74,6 +74,81 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
+  if (message?.type === "SOM_RUN_GAUGEMASTER_LOOKUP") {
+    (async () => {
+      const expectedCode = typeof message.expectedCode === "string" ? message.expectedCode.trim() : "";
+      const tabId = Number.isInteger(message.tabId) ? message.tabId : null;
+      if (!expectedCode || expectedCode.length > 100 || !Number.isInteger(tabId)) {
+        sendResponse({ ok: false, error: "A supplier code and managed Gaugemaster search tab are required." });
+        return;
+      }
+      const ids = await getManagedTabs();
+      if (!ids.includes(tabId)) {
+        sendResponse({ ok: false, error: "The selected tab is not managed by Sold Out Manager." });
+        return;
+      }
+      const current = await chrome.tabs.get(tabId);
+      const host = new URL(current.url ?? "").hostname;
+      if (host !== "www.gaugemastertrade.com" && host !== "gaugemastertrade.com") {
+        sendResponse({ ok: false, error: "The managed tab is not on Gaugemaster Trade." });
+        return;
+      }
+      const searchResult = await new Promise(resolve => chrome.tabs.sendMessage(tabId, {
+        type: "SOM_GAUGEMASTER_RESOLVE_SEARCH", expectedCode
+      }, response => resolve(chrome.runtime.lastError ? null : response)));
+      if (!searchResult || searchResult.status !== "EXACT_MATCH" || searchResult.matches?.length !== 1) {
+        sendResponse({ ok: true, lookup: {
+          status: searchResult?.status ?? "PAGE_UNAVAILABLE",
+          expectedCode, searchResult: searchResult ?? null,
+          note: "No unique exact product result was opened. Check the supplier page manually; no stock conclusion has been made."
+        }});
+        return;
+      }
+      const productUrl = searchResult.matches[0].url;
+      const target = new URL(productUrl);
+      if (target.protocol !== "https:" || !["www.gaugemastertrade.com", "gaugemastertrade.com"].includes(target.hostname)) {
+        sendResponse({ ok: false, error: "The exact-match result did not resolve to an approved Gaugemaster URL." });
+        return;
+      }
+      await chrome.tabs.update(tabId, { url: target.href, active: true });
+      const loaded = await new Promise(resolve => {
+        let finished = false;
+        const complete = async (_id, changeInfo) => {
+          if (_id !== tabId || changeInfo.status !== "complete" || finished) return;
+          finished = true;
+          chrome.tabs.onUpdated.removeListener(complete);
+          resolve(true);
+        };
+        chrome.tabs.onUpdated.addListener(complete);
+        setTimeout(() => {
+          if (finished) return;
+          finished = true;
+          chrome.tabs.onUpdated.removeListener(complete);
+          resolve(false);
+        }, 25000);
+      });
+      if (!loaded) {
+        sendResponse({ ok: true, lookup: { status: "PAGE_LOAD_FAILED", expectedCode, productUrl: target.href, note: "The product page did not finish loading. This is a technical failure, not an out-of-stock result." }});
+        return;
+      }
+      const inspection = await new Promise(resolve => chrome.tabs.sendMessage(tabId, {
+        type: "SOM_GAUGEMASTER_READ_PAGE", expectedCode
+      }, response => resolve(chrome.runtime.lastError ? null : response)));
+      if (!inspection) {
+        sendResponse({ ok: true, lookup: { status: "PAGE_INSPECTION_FAILED", expectedCode, productUrl: target.href, note: "The product page could not be inspected. This is a technical failure, not an out-of-stock result." }});
+        return;
+      }
+      sendResponse({ ok: true, lookup: {
+        status: inspection.status, expectedCode, searchResult,
+        productUrl: target.href, inspection,
+        note: inspection.status === "EXACT_PRODUCT_INSPECTED"
+          ? "Exact product code verified. Stock wording has been captured but not classified or saved; operator review is required."
+          : "The product code or stock wording could not be verified safely. Manual review is required."
+      }});
+    })().catch(() => sendResponse({ ok: false, error: "Gaugemaster lookup failed unexpectedly. Treat this as a technical failure, not as out of stock." }));
+    return true;
+  }
+
   if (message?.type === "SOM_INSPECT_GAUGEMASTER_TAB") {
     (async () => {
       const ids = await getManagedTabs();
