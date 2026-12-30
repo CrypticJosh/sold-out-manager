@@ -4,7 +4,10 @@ import {
   CircleHelp, Moon, PackageSearch, Search, Sun, Upload, Workflow, X
 } from "lucide-react";
 import { parseShopifyExport, type ImportDisposition, type ImportResult } from "./lib/productImport";
-import { clearImport, loadImport, saveImport } from "./lib/jobStore";
+import { clearImport, loadImport, saveImport, listReviewJobs, saveReviewJob } from "./lib/jobStore";
+import { INITIAL_MANUFACTURER_RULES, getManufacturerRule } from "./lib/manufacturers";
+import { buildManufacturerJobDraft } from "./lib/jobSelection";
+import type { ReviewJob } from "@sold-out-manager/shared";
 import { pingBrowserConnector } from "./lib/connectorClient";
 
 type Theme = "dark" | "light";
@@ -52,6 +55,11 @@ function App() {
   const [importError, setImportError] = useState("");
   const [storageError, setStorageError] = useState("");
   const [connectorConnected, setConnectorConnected] = useState(false);
+  const [savedJobs, setSavedJobs] = useState<ReviewJob[]>([]);
+  const [selectedManufacturerId, setSelectedManufacturerId] = useState(INITIAL_MANUFACTURER_RULES[0].id);
+  const [selectedVendorForJob, setSelectedVendorForJob] = useState("");
+  const [jobError, setJobError] = useState("");
+  const [creatingJob, setCreatingJob] = useState(false);
   const [importing, setImporting] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [filter, setFilter] = useState<Filter>("ELIGIBLE");
@@ -69,6 +77,8 @@ function App() {
   useEffect(() => {
     loadImport().then(saved => { if (saved) setResult(saved); })
       .catch(error => setStorageError(error instanceof Error ? error.message : "Could not restore local data."));
+    listReviewJobs().then(setSavedJobs)
+      .catch(error => setStorageError(error instanceof Error ? error.message : "Could not restore saved jobs."));
     let active = true;
     pingBrowserConnector().then(connected => { if (active) setConnectorConnected(connected); });
     return () => { active = false; };
@@ -87,6 +97,30 @@ function App() {
     } finally {
       setImporting(false);
       if (fileInput.current) fileInput.current.value = "";
+    }
+  }
+
+  useEffect(() => {
+    const rule = getManufacturerRule(selectedManufacturerId);
+    const exactMatch = rule && result?.manufacturers.find(item => item.vendor.trim().toLowerCase() === rule.name.toLowerCase());
+    setSelectedVendorForJob(exactMatch?.vendor ?? "");
+    setJobError("");
+  }, [selectedManufacturerId, result]);
+
+  async function handleCreateJob() {
+    if (!result) return;
+    setCreatingJob(true);
+    setJobError("");
+    try {
+      const rule = getManufacturerRule(selectedManufacturerId);
+      if (!rule) throw new Error("The selected manufacturer rule could not be found.");
+      const job = buildManufacturerJobDraft(result, rule, selectedVendorForJob, crypto.randomUUID());
+      await saveReviewJob(job);
+      setSavedJobs(current => [job, ...current.filter(item => item.id !== job.id)]);
+    } catch (error) {
+      setJobError(error instanceof Error ? error.message : "Could not create the job.");
+    } finally {
+      setCreatingJob(false);
     }
   }
 
@@ -167,6 +201,29 @@ function App() {
             <article className="stat-card"><div className="stat-heading">Eligible for supplier checks</div><div className="stat-value">{result.counts.ELIGIBLE.toLocaleString()}</div><div className="stat-foot">Deny policy and warehouse quantity at or below zero</div></article>
             <article className="stat-card"><div className="stat-heading">Excluded from checking</div><div className="stat-value">{(result.counts.CONTINUE_SELLING + result.counts.BARGAIN + result.counts.PRE_OWNED + result.counts.STOCKED).toLocaleString()}</div><div className="stat-foot">Continue, bargain, pre-owned or warehouse stocked</div></article>
             <article className="stat-card"><div className="stat-heading">Manual review</div><div className="stat-value">{result.counts.MANUAL_REVIEW.toLocaleString()}</div><div className="stat-foot">Unclear or conflicting product data</div></article>
+          </section>
+          <section className="panel job-setup-panel" id="workflow">
+            <div className="panel-title-row"><div><div className="eyebrow">MILESTONE 3 · JOB SETUP</div><h2>Create a manufacturer review job</h2></div><span className="step-label">DRAFT</span></div>
+            <p className="panel-copy">Choose one pilot manufacturer and explicitly map it to the Vendor value in this export. Only eligible rows for that exact Vendor value are added to the draft. Supplier checking does not start yet.</p>
+            <div className="job-setup-controls">
+              <label>Manufacturer rule
+                <select value={selectedManufacturerId} onChange={event => setSelectedManufacturerId(event.target.value)}>
+                  {INITIAL_MANUFACTURER_RULES.map(rule => <option key={rule.id} value={rule.id}>{rule.pilotOrder}. {rule.name}</option>)}
+                </select>
+              </label>
+              <label>Vendor value in Shopify export
+                <select value={selectedVendorForJob} onChange={event => setSelectedVendorForJob(event.target.value)}>
+                  <option value="">Select exact Vendor value</option>
+                  {result.manufacturers.map(item => <option key={item.vendor} value={item.vendor}>{item.vendor} · {item.count} eligible</option>)}
+                </select>
+              </label>
+              <div className="job-setup-action">
+                <span>{selectedVendorForJob ? `${result.products.filter(product => product.disposition === "ELIGIBLE" && product.vendor === selectedVendorForJob).length.toLocaleString()} eligible products selected` : "Select the matching Vendor value to continue."}</span>
+                <button className="primary-button" disabled={!selectedVendorForJob || creatingJob} onClick={handleCreateJob}><Workflow size={15}/>{creatingJob ? "Creating…" : "Create draft job"}</button>
+              </div>
+            </div>
+            {jobError && <div className="import-error"><AlertTriangle size={16}/>{jobError}</div>}
+            {savedJobs.length > 0 && <div className="saved-jobs"><div className="eyebrow">SAVED JOBS IN THIS BROWSER</div>{savedJobs.slice(0, 8).map(job => <div className="saved-job-row" key={job.id}><div><strong>{job.manufacturer}</strong><small>{job.totalProducts.toLocaleString()} products · {job.currentStep ?? "Draft setup"}</small></div><span className="step-label">{job.status}</span><time>{new Date(job.updatedAt).toLocaleString()}</time></div>)}</div>}
           </section>
           <section className="content-grid">
             <article className="panel"><div className="eyebrow">IMPORT BREAKDOWN</div><h2>Product classification</h2><div className="breakdown-list">
