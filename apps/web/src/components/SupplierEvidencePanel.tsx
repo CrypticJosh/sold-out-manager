@@ -146,7 +146,7 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
       <div className="eyebrow">BROWSER TAB CONTROL</div>
       <div className="supplier-search-row">
         <div><strong>Search Gaugemaster Trade</strong><p className="import-hint">Searches using Gaugemaster’s product code, with our internal manufacturer prefix removed where configured. The Shopify SKU remains unchanged.</p></div>
-        <button className="primary-button" type="button" disabled={tabBusy || !sku.trim() || supplierId !== "gaugemaster"} onClick={handleSearchGaugemaster}>{tabBusy ? "Opening…" : `Search Gaugemaster for ${sku || "SKU"}`}</button>
+        <button className="primary-button" type="button" disabled={tabBusy || !sku.trim() || supplierId !== "gaugemaster"} onClick={handleSearchGaugemaster}>{tabBusy ? "Opening…" : `Search Gaugemaster for ${getSupplierProductCode(sku, rule, "gaugemaster") || "product code"}`}</button>
       </div>
       <p className="import-hint">Open a supplier page in your normal browser session. You remain in control of login, search and product-code verification.</p>
       <div className="supplier-tab-input-row">
