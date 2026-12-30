@@ -53,7 +53,7 @@ export function openSupplierTab(value: string): Promise<ConnectorResponse> {
   if (!isValidSupplierUrl(value)) {
     return Promise.resolve({ ok: false, error: "Supplier tabs must use a valid HTTPS URL." });
   }
-  return sendConnectorCommand("SOM_OPEN_SUPPLIER_TAB", { url: url.href });
+  return sendConnectorCommand("SOM_OPEN_SUPPLIER_TAB", { url: new URL(value).href });
 }
 
 export function activateSupplierTab(tabId: number): Promise<ConnectorResponse> {
