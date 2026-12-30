@@ -16,10 +16,6 @@ export interface ManufacturerOverviewRow {
   nextActions: Record<SupplierRunAction, number>;
 }
 
-const emptyActions = (): Record<SupplierRunAction, number> => ({
-  LIVE_SITE: 0, STOCK_LIST: 0, WHEN_ITS_GONE: 0, AVAILABLE: 0, UNAVAILABLE: 0, MANUAL_REVIEW: 0
-});
-
 const normalise = (value: string) => value.trim().toLocaleLowerCase().replace(/\\s+/g, " ");
 
 export function buildManufacturerOverview(products: ImportedProduct[]): {
