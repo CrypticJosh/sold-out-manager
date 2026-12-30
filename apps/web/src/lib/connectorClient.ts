@@ -66,6 +66,14 @@ export function closeSupplierTab(tabId: number): Promise<ConnectorResponse> {
   return sendConnectorCommand("SOM_CLOSE_SUPPLIER_TAB", { tabId });
 }
 
+export function closeSupplierTabsForHost(host: string): Promise<ConnectorResponse> {
+  const allowed = new Set(["www.gaugemastertrade.com", "gaugemastertrade.com", "www.bachmann.co.uk", "bachmann.co.uk"]);
+  if (!allowed.has(host.toLowerCase())) {
+    return Promise.resolve({ ok: false, error: "Supplier host is not approved for managed-tab cleanup." });
+  }
+  return sendConnectorCommand("SOM_CLOSE_SUPPLIER_TABS_FOR_HOST", { host: host.toLowerCase() });
+}
+
 export async function searchGaugemasterBySku(supplierCode: string, reuseTabId?: number): Promise<ConnectorResponse> {
   const opened = await sendConnectorCommand("SOM_SEARCH_GAUGEMASTER_SKU", { sku: supplierCode, ...(reuseTabId === undefined ? {} : { reuseTabId }) });
   if (!opened.ok || !Number.isInteger(opened.tabId)) return opened;
