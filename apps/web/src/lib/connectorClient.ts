@@ -65,6 +65,10 @@ export function closeSupplierTab(tabId: number): Promise<ConnectorResponse> {
   return sendConnectorCommand("SOM_CLOSE_SUPPLIER_TAB", { tabId });
 }
 
+export function searchGaugemasterBySku(sku: string): Promise<ConnectorResponse> {
+  return sendConnectorCommand("SOM_SEARCH_GAUGEMASTER_SKU", { sku });
+}
+
 export function inspectGaugemasterTab(tabId?: number): Promise<ConnectorResponse> {
   return sendConnectorCommand("SOM_INSPECT_GAUGEMASTER_TAB", tabId === undefined ? {} : { tabId });
 }
