@@ -66,8 +66,8 @@ export function closeSupplierTab(tabId: number): Promise<ConnectorResponse> {
   return sendConnectorCommand("SOM_CLOSE_SUPPLIER_TAB", { tabId });
 }
 
-export async function searchGaugemasterBySku(supplierCode: string): Promise<ConnectorResponse> {
-  const opened = await sendConnectorCommand("SOM_SEARCH_GAUGEMASTER_SKU", { sku: supplierCode });
+export async function searchGaugemasterBySku(supplierCode: string, reuseTabId?: number): Promise<ConnectorResponse> {
+  const opened = await sendConnectorCommand("SOM_SEARCH_GAUGEMASTER_SKU", { sku: supplierCode, ...(reuseTabId === undefined ? {} : { reuseTabId }) });
   if (!opened.ok || !Number.isInteger(opened.tabId)) return opened;
 
   // Search navigation and Magento's result rendering are asynchronous. Give the
