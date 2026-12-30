@@ -16,6 +16,7 @@ export interface BatchCheckpoint {
   total: number;
   tabId: number | null;
   lastSku: string | null;
+  queueSkus?: string[];
   updatedAt: string;
 }
 
