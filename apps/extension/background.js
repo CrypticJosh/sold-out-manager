@@ -65,6 +65,25 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       : sku;
     url.searchParams.set("q", searchTerm);
     const requestedTabId = Number.isInteger(message.reuseTabId) ? message.reuseTabId : null;
+    const waitForSearchTab = async tabId => new Promise(resolve => {
+      let settled = false;
+      const finish = value => {
+        if (settled) return;
+        settled = true;
+        chrome.tabs.onUpdated.removeListener(listener);
+        clearTimeout(timer);
+        resolve(value);
+      };
+      const listener = (updatedId, changeInfo) => {
+        if (updatedId !== tabId || changeInfo.status !== "complete") return;
+        chrome.tabs.get(tabId).then(tab => finish(tab.url === url.href)).catch(() => finish(false));
+      };
+      chrome.tabs.onUpdated.addListener(listener);
+      const timer = setTimeout(() => finish(false), 25000);
+      chrome.tabs.get(tabId).then(tab => {
+        if (tab.status === "complete" && tab.url === url.href) finish(true);
+      }).catch(() => finish(false));
+    });
     const openSearchTab = async tab => {
       if (chrome.runtime.lastError || !Number.isInteger(tab?.id)) {
         sendResponse({ ok: false, error: chrome.runtime.lastError?.message ?? "Could not open Gaugemaster search." });
@@ -73,6 +92,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       try {
         const ids = await getManagedTabs();
         await setManagedTabs([...ids, tab.id]);
+        // Do not let the next SKU lookup inspect the previous search page while
+        // this navigation is still in flight. Resolve the connector request
+        // only after the exact requested search URL has fully loaded.
+        const loaded = await waitForSearchTab(tab.id);
+        if (!loaded) {
+          sendResponse({ ok: false, tabId: tab.id, error: "Gaugemaster search page did not finish loading. No product lookup was attempted." });
+          return;
+        }
         sendResponse({ ok: true, tabId: tab.id, url: url.href });
       } catch {
         sendResponse({ ok: false, error: "Search opened, but its tab could not be tracked. Close it manually when finished." });
