@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import type { SupplierCheckResult } from "@sold-out-manager/shared";
+import { resolveSupplierSequence } from "./supplierSequence";
+import type { SupplierStep } from "./manufacturers";
+
+const steps: SupplierStep[] = [
+  { id: "first", name: "First supplier", method: "LIVE_SITE" },
+  { id: "second", name: "Second supplier", method: "LIVE_SITE" }
+];
+function result(overrides: Partial<SupplierCheckResult> = {}): SupplierCheckResult {
+  return {
+    sku: "SKU-1", supplierId: "first", supplierName: "First supplier",
+    matchedCode: "SKU-1", availability: "UNAVAILABLE", rawAvailability: "Out of stock",
+    productUrl: "https://supplier.example/item", checkedAt: "2026-12-30T10:00:00.000Z",
+    ...overrides
+  };
+}
+
+describe("ordered supplier sequence", () => {
+  it("starts at the first configured supplier when there is no evidence", () => {
+    expect(resolveSupplierSequence("SKU-1", steps, [])).toMatchObject({
+      status: "CHECK_SUPPLIER", nextStep: { id: "first" }
+    });
+  });
+
+  it("moves to the next supplier only after confirmed unavailability", () => {
+    const decision = resolveSupplierSequence("SKU-1", steps, [result()]);
+    expect(decision).toMatchObject({ status: "CHECK_SUPPLIER", nextStep: { id: "second" } });
+  });
+
+  it("stops immediately when a supplier confirms availability", () => {
+    const available = result({ availability: "AVAILABLE", rawAvailability: "In stock" });
+    expect(resolveSupplierSequence("SKU-1", steps, [available])).toMatchObject({
+      status: "AVAILABLE", winningResult: available
+    });
+  });
+
+  it("returns unavailable only after every configured supplier confirms unavailable", () => {
+    const first = result();
+    const second = result({ supplierId: "second", supplierName: "Second supplier" });
+    expect(resolveSupplierSequence("SKU-1", steps, [first, second])).toMatchObject({
+      status: "UNAVAILABLE", lastResult: second
+    });
+  });
+
+  it("stops for technical failures rather than treating them as unavailable", () => {
+    const failed = result({ availability: "CHECK_FAILED", rawAvailability: null });
+    expect(resolveSupplierSequence("SKU-1", steps, [failed])).toMatchObject({ status: "MANUAL_REVIEW", result: failed });
+  });
+
+  it("stops when the supplier code is not an exact match", () => {
+    const mismatch = result({ matchedCode: "SKU-10" });
+    expect(resolveSupplierSequence("SKU-1", steps, [mismatch])).toMatchObject({ status: "MANUAL_REVIEW", result: mismatch });
+  });
+
+  it("flags out-of-order supplier evidence", () => {
+    const second = result({ supplierId: "second", supplierName: "Second supplier" });
+    expect(resolveSupplierSequence("SKU-1", steps, [second])).toMatchObject({ status: "MANUAL_REVIEW" });
+  });
+
+  it("requires manual review for inconclusive and unconfigured results", () => {
+    expect(resolveSupplierSequence("SKU-1", steps, [result({ availability: "NOT_FOUND" })])).toMatchObject({ status: "MANUAL_REVIEW" });
+    const unknown = result({ supplierId: "third", supplierName: "Third supplier" });
+    expect(resolveSupplierSequence("SKU-1", steps, [unknown])).toMatchObject({ status: "MANUAL_REVIEW" });
+  });
+});
