@@ -420,9 +420,9 @@ h2 { font-size:18px; }
 .supplier-url-field input::placeholder { color:var(--subtle); opacity:.8; }
 .supplier-url-field input:focus-visible { border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent); }
 .supplier-url-field small { color:var(--subtle); font-size:10px; line-height:1.45; }
-.supplier-open-button { min-height:42px; align-self:start; padding-inline:14px; white-space:nowrap; }
+.supplier-open-button { min-height:42px; align-self:start; margin-top:18px; padding-inline:14px; white-space:nowrap; }
 .supplier-open-button:disabled { opacity:.45; cursor:not-allowed; }
-@media(max-width:640px) { .supplier-open-button { width:100%; } }
+@media(max-width:640px) { .supplier-open-button { width:100%; margin-top:0; } }
 
 
 .supplier-page-inspection {
