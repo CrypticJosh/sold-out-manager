@@ -26,7 +26,7 @@ export function createStockListEvidence(input: {
     let matchedCode: string | null;
     let matchType: SupplierCheckResult["matchType"];
 
-    if (match.status === "AVAILABLE") {
+    if (match.status === "AVAILABLE" || (match.status === "PRESENT" && step.presenceMeansAvailable)) {
       availability = "AVAILABLE";
       matchedCode = getSupplierProductCode(match.sku, input.rule, step.id);
       matchType = "EXACT_PRODUCT";
@@ -53,7 +53,9 @@ export function createStockListEvidence(input: {
         ? "No exact product code was present in the configured stock list."
         : match.status === "CHECK_FALLBACK"
           ? `Exact product code present; quantity ${match.quantity ?? 0} requires the configured supplier fallback.`
-          : `Exact product code present; quantity ${match.quantity ?? "above zero"} confirms availability.`,
+          : step.presenceMeansAvailable
+            ? "Exact product code is present in the configured stock list; this manufacturer treats list presence as available."
+            : `Exact product code present; quantity ${match.quantity ?? "above zero"} confirms availability.`,
       productUrl: null,
       checkedAt: now,
       detail: `Derived from uploaded stock list "${input.fileName}" (uploaded ${input.uploadedAt}). Exact matching only; no fuzzy match was used.`

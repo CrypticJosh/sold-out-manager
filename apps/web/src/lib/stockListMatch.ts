@@ -11,6 +11,8 @@ export interface StockListMatchOptions {
   codeColumn: string;
   quantityColumn?: string;
   positiveQuantityUsesFallback?: boolean;
+  /** Any exact code occurrence confirms presence; quantity, duplicate rows and row width are ignored. */
+  presenceMeansAvailable?: boolean;
   getProductCode?: (sku: string) => string;
 }
 
@@ -52,6 +54,9 @@ export function matchProductRowsToStockList(
     const matches = records.get(code) ?? [];
     if (!sku.trim()) return { sku, status: "MANUAL_REVIEW", explanation: "Shopify SKU is blank; exact matching cannot be performed." };
     if (!matches.length) return { sku, status: "NOT_FOUND", explanation: `No exact, case-sensitive product-code match was found for supplier code ${code} in the uploaded stock list.` };
+    if (options.presenceMeansAvailable) {
+      return { sku, status: "PRESENT", explanation: "The exact product code appears in the configured stock list; this manufacturer treats any occurrence as available." };
+    }
     if (matches.length > 1) return { sku, status: "MANUAL_REVIEW", explanation: "The product code appears more than once in the stock list; duplicate rows need review." };
     const record = matches[0];
     if (record.malformed) return { sku, status: "MANUAL_REVIEW", explanation: "The matching stock-list row has a different number of columns from the header." };
