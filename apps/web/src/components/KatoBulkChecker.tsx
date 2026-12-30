@@ -102,7 +102,7 @@ export function KatoBulkChecker({ job, onEvidenceSaved }: { job: ReviewJob; onEv
       }
       const status = current.nextIndex >= products.length ? "COMPLETED" : "PAUSED";
       let closeWarning = "";
-      if (status === "COMPLETED" && Number.isInteger(tabId)) {
+      if (status === "COMPLETED" && tabId !== undefined && Number.isInteger(tabId)) {
         const closed = await closeSupplierTab(tabId);
         if (closed.ok) tabId = undefined;
         else closeWarning = " The Gaugemaster tab could not be closed automatically; please close it manually.";
