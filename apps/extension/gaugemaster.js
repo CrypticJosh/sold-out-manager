@@ -54,7 +54,7 @@ function inspectProductPage(expectedCode) {
     meta('meta[itemprop="sku"]'), meta('meta[property="product:retailer_item_id"]'), meta('meta[name="sku"]')
   ].filter(value => typeof value === "string" || typeof value === "number").map(String).filter(Boolean);
   const bodyText = (document.body?.innerText ?? "").replace(/\s+/g, " ").trim();
-  const labelled = bodyText.match(/(?:product\s*(?:code|ref(?:erence)?|number)|item\s*code|sku)\s*[:#-]?\s*([A-Z0-9][A-Z0-9._/-]{1,})/i);
+  const labelled = bodyText.match(/(?:part\s*number|product\s*(?:code|ref(?:erence)?|number)|item\s*code|sku)\s*[:#-]?\s*([A-Z0-9][A-Z0-9._/-]{1,})/i);
   if (labelled?.[1]) candidates.push(labelled[1]);
   const codeCandidates = [...new Set(candidates.map(value => value.trim()).filter(Boolean))].slice(0, 12);
   const expected = normaliseCode(expectedCode);
