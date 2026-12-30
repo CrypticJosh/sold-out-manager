@@ -15,9 +15,16 @@ function supplierCodeAliases(expected) {
   }
   return [...new Set(aliases)];
 }
-function exactCodeInText(value, expected) {
+function exactCodeInText(value, expected, options = {}) {
   const text = String(value ?? "").toUpperCase();
-  return supplierCodeAliases(expected).some(code => {
+  const aliases = supplierCodeAliases(expected);
+  // Kato search cards can show the Gaugemaster-internal SKU (K + maker code)
+  // rather than the unprefixed maker code. Accept it only when the card itself
+  // identifies Kato, matching the product-page verification rule.
+  if (options.katoProduct === true && !normaliseCode(expected).startsWith("800-")) {
+    aliases.push("K" + normaliseCode(expected));
+  }
+  return [...new Set(aliases)].some(code => {
     const index = text.indexOf(code);
     if (index < 0) return false;
     const before = index === 0 ? "" : text[index - 1];
@@ -149,7 +156,9 @@ function resolveExactSearchResult(expectedCode) {
       card.getAttribute("data-sku")
     ].join(" ");
     const explicitSku = normaliseCode(card.getAttribute("data-product-sku") || card.getAttribute("data-sku"));
-    if (!exactCodeInText(cardText, expectedCode) && !exactCodeCandidateMatches(explicitSku, expectedCode)) continue;
+    const katoProduct = /\\bkato\\b/i.test(cardText);
+    if (!exactCodeInText(cardText, expectedCode, { katoProduct }) &&
+        !exactCodeCandidateMatches(explicitSku, expectedCode, { katoProduct })) continue;
     for (const link of card.querySelectorAll(productLinkSelector)) {
       addProductLink(link, cardText);
     }
