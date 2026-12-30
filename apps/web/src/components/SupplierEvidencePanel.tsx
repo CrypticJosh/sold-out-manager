@@ -4,7 +4,7 @@ import type { ReviewJob } from "@sold-out-manager/shared";
 import { getManufacturerRule, getSupplierProductCode } from "../lib/manufacturers";
 import { resolveSupplierSequence } from "../lib/supplierSequence";
 import { deleteSupplierEvidence, listSupplierEvidence, saveSupplierEvidence, type StoredSupplierEvidence } from "../lib/jobStore";
-import { activateSupplierTab, closeSupplierTab, inspectGaugemasterTab, listSupplierTabs, searchGaugemasterBySku } from "../lib/connectorClient";
+import { activateSupplierTab, closeSupplierTab, inspectGaugemasterTab, listSupplierTabs, runGaugemasterLookup, searchGaugemasterBySku } from "../lib/connectorClient";
 
 const AVAILABILITY: SupplierAvailability[] = ["AVAILABLE", "UNAVAILABLE", "AVAILABLE_TO_ORDER", "NOT_FOUND", "AMBIGUOUS", "CHECK_FAILED"];
 
@@ -25,6 +25,7 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
   const [tabBusy, setTabBusy] = useState(false);
   const [tabMessage, setTabMessage] = useState("");
   const [pageInspection, setPageInspection] = useState<Awaited<ReturnType<typeof inspectGaugemasterTab>>["inspection"]>(undefined);
+  const [lookupResult, setLookupResult] = useState<Awaited<ReturnType<typeof runGaugemasterLookup>>["lookup"]>(undefined);
 
   useEffect(() => {
     let active = true;
@@ -68,6 +69,19 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
       setManagedTabId(response.tabId);
       setTabMessage(`Gaugemaster search opened for supplier code ${supplierCode} (Shopify SKU ${sku}). Check the result and open the exact matching product.`);
     } else setTabMessage(response.error || "Could not start Gaugemaster search.");
+    setTabBusy(false);
+  }
+
+  async function handleRunGaugemasterLookup() {
+    if (managedTabId === null || supplierId !== "gaugemaster") return;
+    setTabBusy(true); setTabMessage(""); setPageInspection(undefined); setLookupResult(undefined);
+    const expectedCode = getSupplierProductCode(sku, rule, "gaugemaster");
+    const response = await runGaugemasterLookup(managedTabId, expectedCode);
+    if (response.ok && response.lookup) {
+      setLookupResult(response.lookup);
+      if (response.lookup.inspection) setPageInspection(response.lookup.inspection);
+      setTabMessage(response.lookup.note);
+    } else setTabMessage(response.error || "Gaugemaster lookup could not be completed.");
     setTabBusy(false);
   }
 
@@ -136,7 +150,14 @@ export function SupplierEvidencePanel({ job }: { job: ReviewJob }) {
         <button className="primary-button" type="button" disabled={tabBusy || !sku.trim() || supplierId !== "gaugemaster"} onClick={handleSearchGaugemaster}>{tabBusy ? "Opening…" : `Search Gaugemaster for ${getSupplierProductCode(sku, rule, "gaugemaster") || "product code"}`}</button>
       </div>
       <p className="import-hint">Supplier search and product-page checks are launched from the selected manufacturer workflow. Generic URL entry has been removed so the workflow can direct each product to the correct supplier.</p>
-      {managedTabId !== null && <div className="supplier-tab-actions"><span>Managed supplier tab · #{managedTabId}</span><button className="quiet-button" type="button" disabled={tabBusy} onClick={handleActivateSupplierTab}>Switch to tab</button><button className="quiet-button" type="button" disabled={tabBusy} onClick={handleCloseSupplierTab}>Close tab</button><button className="quiet-button" type="button" disabled={tabBusy} onClick={handleInspectGaugemaster}>Inspect Gaugemaster page</button></div>}
+      {managedTabId !== null && <div className="supplier-tab-actions"><span>Managed supplier tab · #{managedTabId}</span><button className="quiet-button" type="button" disabled={tabBusy} onClick={handleActivateSupplierTab}>Switch to tab</button><button className="quiet-button" type="button" disabled={tabBusy} onClick={handleCloseSupplierTab}>Close tab</button><button className="quiet-button" type="button" disabled={tabBusy} onClick={handleInspectGaugemaster}>Inspect Gaugemaster page</button><button className="primary-button" type="button" disabled={tabBusy || supplierId !== "gaugemaster"} onClick={handleRunGaugemasterLookup}>Run exact-match lookup</button></div>}
+      {lookupResult && <div className="supplier-page-inspection" aria-live="polite">
+        <strong>Lookup result: {lookupResult.status.replaceAll("_", " ")}</strong>
+        <small>Expected supplier code: {lookupResult.expectedCode}</small>
+        {lookupResult.productUrl && <a href={lookupResult.productUrl} target="_blank" rel="noreferrer">Open verified product page</a>}
+        {lookupResult.searchResult?.matches?.map(match => <small key={match.url}>Exact search result: {match.label || match.url}</small>)}
+        <small>{lookupResult.note}</small>
+      </div>}
       {pageInspection && <div className="supplier-page-inspection" aria-live="polite"><strong>{pageInspection.productName || pageInspection.pageTitle || "Gaugemaster page"}</strong><small>Detected codes: {pageInspection.codeCandidates.length ? pageInspection.codeCandidates.join(", ") : "None detected"}</small><small>Availability wording: {pageInspection.availabilityText || "No stock wording detected"}</small><small>{pageInspection.structuredProductFound ? "Structured product data found" : "No structured product data found"}</small><small>{pageInspection.note}</small><div className="supplier-inspection-actions"><button className="quiet-button" type="button" onClick={() => { if (pageInspection.codeCandidates[0]) { setMatchedCode(pageInspection.codeCandidates[0]); setCodeVerified(false); } if (pageInspection.availabilityText) setRawAvailability(pageInspection.availabilityText); setProductUrl(pageInspection.url); }}>Copy findings into evidence form</button><a href={pageInspection.url} target="_blank" rel="noreferrer">Open inspected page</a></div></div>}
       {tabMessage && <p className="import-hint" role="status">{tabMessage}</p>}
     </div>
