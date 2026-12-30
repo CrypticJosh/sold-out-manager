@@ -12,7 +12,10 @@
     "build": "npm run build --workspace @sold-out-manager/web",
     "preview": "npm run preview --workspace @sold-out-manager/web",
     "typecheck": "npm run typecheck --workspace @sold-out-manager/web",
-    "test": "npm run test --workspace @sold-out-manager/web"
+    "test": "npm run test --workspace @sold-out-manager/web",
+    "prebuild": "node scripts/verify-repository-integrity.mjs",
+    "pretypecheck": "node scripts/verify-repository-integrity.mjs",
+    "pretest": "node scripts/verify-repository-integrity.mjs"
   },
   "engines": {
     "node": ">=20.19.0"
